@@ -10,12 +10,14 @@ Use separate credentials and databases for test and production. Keep the short-l
 
 The Worker runs the `dist/worker.js` JavaScript module and connects to D1 through its `DB` binding. Drizzle manages schema migrations over the Cloudflare API. Neither migration nor deployment requires Wrangler or `cf`.
 
+The commands below create or change resources in your Cloudflare account. Before running them, verify the account ID, database, and Worker name. Use separate resources for a rehearsal.
+
 1. From the project root, run `bun install --frozen-lockfile` with Bun 1.5.0. Inject `CLOUDFLARE_ACCOUNT_ID` and an account-scoped `CLOUDFLARE_API_TOKEN` with **D1: Edit** and **Workers Scripts: Edit** permissions. Set `WORKER_NAME` to an unused name for a new deployment; it defaults to `ziptwig`. Set `API_KEY` from your secret manager and `DEFAULT_ORIGIN` to an HTTPS origin without a path.
 2. For a new database, run `bun run db:create` and export the returned UUID as `D1_DATABASE_ID`. For an existing ZipTwig database, skip creation and verify its account and UUID. Record a backup before changing its schema.
 3. Run `bun run migrate` with that database ID. Use one migrator at a time. Then run `bun run deploy`. The deploy command builds the Worker, checks for the schema migration, and replaces the named Worker and its bindings. It installs `API_KEY` as a secret and does not pass the deployment token to the Worker. Set all the optional settings and secrets you want to retain in the deployment environment; do not rely on dashboard-only binding changes surviving the upload.
 4. The upload does not configure routes. In **Workers & Pages**, select the Worker, then **Settings → Domains & Routes → Add → Custom Domain**. Attach a [hostname in an active Cloudflare zone](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) that you control. Verify DNS and TLS before cutover. Use a disposable hostname and database to test first: redeploying a Worker already attached to a production hostname changes the code serving that traffic.
 
-Each D1 database serializes writes, and ZipTwig saves a tracked visit before returning the redirect. Monitor [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) and paginate visit reports. Disable any ingress rules that cache tracked redirects.
+Each D1 database serializes writes, and ZipTwig saves a tracked visit before returning the redirect. Monitor [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), especially database size, queries per Worker invocation, and maximum row size. Paginate visit reports with `itemsPerPage` so one request does not read the entire history. Disable any ingress rules that cache tracked redirects.
 
 ### D1 backup and rollback
 

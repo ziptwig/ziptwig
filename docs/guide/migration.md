@@ -9,7 +9,7 @@ Use the [standalone CLI](/cli/) to copy data into a separate ZipTwig SQLite or P
 ## Prepare a destination
 
 1. Back up both installations. Rehearse on an empty ZipTwig database before routing traffic to it. Use one Shlink source per destination: the importer identifies links by source type, original code and domain, not by server URL.
-2. Set `DEFAULT_ORIGIN` to the public short-link origin. Match `BASE_PATH`, `TIMEZONE` and [redirect settings](/deploy/configuration#short-codes-and-redirects) to your deployment. Set `MULTI_SEGMENT_SLUGS_ENABLED=true` on the server for codes that contain `/`.
+2. Set `DEFAULT_ORIGIN` to the public short-link origin. Match `BASE_PATH`, `TIMEZONE` and [redirect settings](/deploy/configuration#short-codes-and-redirects) to your deployment. The importer keeps `/` in Shlink short codes. Set `MULTI_SEGMENT_SLUGS_ENABLED=true` on the **ZipTwig server** before testing any imported multi-segment links; setting it only in the importer's shell does not change the running server.
 3. Set `SQLITE_PATH` or `DATABASE_URL` to the **ZipTwig destination only**. [Migrate PostgreSQL](/deploy/#postgresql-migrations) first. Use the same environment credentials for the CLI and the server, separate from the source keys.
 4. Pause writes and traffic to Shlink during the final copy. Keep the destination private until you verify permissions. Don’t change keys, redirects or links on either side while the import runs.
 
@@ -19,7 +19,7 @@ Use the [standalone CLI](/cli/) to copy data into a separate ZipTwig SQLite or P
 ./ziptwig short-url:import shlink
 ```
 
-Choose whether to import each link’s visits and orphan visits. Enter the source HTTPS base URL, including any mount path but **without** `/rest/v3`, then the source API key. Plain HTTP is accepted only on loopback. Use a private terminal and protect logs: prompts and output can contain credentials and destination URLs.
+Choose whether to import each link’s visits and orphan visits. Enter the source HTTPS base URL, including any mount path but **without** `/rest/v3`, then a Shlink API key that can see all the data you intend to copy. If the public hostname already points to ZipTwig, use a private HTTPS address for the Shlink instance. Plain HTTP is accepted only on loopback. Use a private terminal and protect logs: prompts and output can contain credentials and destination URLs.
 
 The importer copies visible links with their codes, domains, tags, titles, validity dates, visit limits, crawlability, query forwarding and redirect rules. Import visits to preserve progress toward visit limits. For a conflicting code, the CLI offers to generate a new one or skip the link. A new code changes the public URL.
 
@@ -66,6 +66,6 @@ Keys and ownership are committed together. Earlier link, visit and domain writes
 
 ## Verify before switching traffic
 
-Run `./ziptwig api-key:list` and compare key names, roles and expiry dates. With existing client credentials, check that an owner can read an owned link but not someone else’s, a domain key cannot read a different domain, and disabled or expired keys return `401`. Compare visit totals, test all three fallback URLs, and check a link with a redirect rule. See [Shlink compatibility](/guide/compatibility) for differences that can affect clients.
+Run `./ziptwig api-key:list` if you imported keys, and compare key names, roles and expiry dates. With existing client credentials, check that an owner can read an owned link but not someone else’s, a domain key cannot read a different domain, and disabled or expired keys return `401`. Compare visit totals, test all three fallback URLs, and check a link with a redirect rule. If you imported multi-segment codes, test their original public paths, including any mount prefix. See [Shlink compatibility](/guide/compatibility) for differences that can affect clients.
 
 Keep the original database and routing available for rollback. Remove the source connection secret and protect or discard the temporary snapshot after verification.

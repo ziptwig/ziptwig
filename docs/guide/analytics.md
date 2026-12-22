@@ -70,14 +70,14 @@ curl -D - -o /dev/null "$DEFAULT_ORIGIN/article/track"
 | `DISABLE_TRACKING=true` | Stops all visit recording. |
 | `TRACK_ORPHAN_VISITS=false` | Stops recording requests not attributed to a link. |
 | `DISABLE_TRACK_PARAM=no_track` | Lets visitors opt out by including `?no_track=1` on the short URL. |
-| `DISABLE_TRACKING_FROM` | Skips tracking for a comma-separated list of addresses, CIDRs, or IPv4 wildcards. |
+| `DISABLE_TRACKING_FROM` | Skips tracking for a comma-separated list of addresses, CIDRs, or IPv4 wildcards, for example `192.0.2.7,198.51.*.4,2001:db8::/64`. Matching visitors can still follow links. |
 | `DISABLE_REFERRER_TRACKING=true`, `DISABLE_UA_TRACKING=true`, `DISABLE_IP_TRACKING=true` | Suppress individual fields without directly stopping the count. The first two store empty strings; the last makes `visitLocation` null. Bot classification can still use the user agent. |
 
 Skipped requests do not create visit notifications or consume a visit from `maxVisits`. These settings do not erase existing records. Treat both URLs and their query strings as sensitive even if you suppress location, referrers, and user agents. Restrict report access, set a retention policy, and review proxy and hub logs separately.
 
 ### Refresh location data or send a Matomo report
 
-On a native deployment, [`visit:download-db`](/cli/visit#command-visit-download-db) refreshes the local GeoLite2 City file. Restart the server after replacing the file it uses. [`visit:locate`](/cli/visit#command-visit-locate) updates stored visit locations and may print stored IP addresses. These commands do not update Cloudflare's location metadata.
+On a native deployment, [`visit:download-db`](/cli/visit#command-visit-download-db) refreshes the local GeoLite2 City file. Restart the server after replacing the file it uses. [`visit:locate`](/cli/visit#command-visit-locate) uses addresses already stored in the database; it cannot recover addresses that were never saved. Treat its output as sensitive because it can print those addresses. Use `--retry` to revisit empty locations and `--retry --all` to recalculate existing locations after confirmation. Recalculation can reduce precision if the stored address is anonymized. These commands do not update Cloudflare's location metadata.
 
 [`integration:matomo:send-visits`](/cli/integration#command-integration-matomo-send-visits) sends stored visits from a selected date range. ZipTwig does not send new visits to Matomo automatically. Review the [configuration](/deploy/configuration#maintenance-commands), data privacy and date range first: the command does not check whether a visit has already been sent.
 
@@ -117,4 +117,4 @@ Make a tracked `GET` to the short URL in another terminal. The event data contai
 
 :::
 
-When a hub is configured, the information endpoint returns `403` for scoped keys because the subscriber credential grants access to all topics. The topic for a link includes only its short code, not its domain or owner. `REAL_TIME_UPDATES_TOPICS` can limit what ZipTwig publishes (`NEW_SHORT_URL`, `NEW_VISIT`, `NEW_SHORT_URL_VISIT`, `NEW_ORPHAN_VISIT`) but does not narrow the credential. Without a hub, the information endpoint returns `501`. Delivery is best effort; use visit reports to reconcile counts. See [Secure a deployment](/guide/security) for guidance on credentials and proxy trust.
+ZipTwig marks events private, but the subscriber credential grants access to all topics. The topic for a link includes only its short code, not its domain or owner. When a hub is configured, the information endpoint returns `403` for scoped keys. `REAL_TIME_UPDATES_TOPICS` can limit what ZipTwig publishes (`NEW_SHORT_URL`, `NEW_VISIT`, `NEW_SHORT_URL_VISIT`, `NEW_ORPHAN_VISIT`) but does not narrow the credential. Without a hub, the information endpoint returns `501`. Delivery is best effort; use visit reports to reconcile counts. See [Secure a deployment](/guide/security) for guidance on credentials and proxy trust.

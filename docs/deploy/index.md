@@ -26,6 +26,8 @@ Use the [Docker image](/deploy/containers) if you prefer to run the same server 
 
 Run the executable as an unprivileged user under a service manager with a fixed working directory. By default it listens on `127.0.0.1:8787` and, with no `DATABASE_URL`, initializes `.local/ziptwig.sqlite`. Set `SQLITE_PATH` to an absolute path on persistent local storage if the working directory can change between releases. Make the database directory writable so SQLite can create its journal files. Use `HOST` and `PORT` only when you need different listener settings.
 
+SQLite applies pending schema migrations when the database opens. [Back up the database](#back-up-and-roll-back) before starting a newer binary or container against it.
+
 ### Build from source
 
 Only a source build requires [Bun 1.5.0](https://bun.com/blog/release-notes/bun-v1.5.0). Run these commands from the project root on the target OS and architecture:
@@ -35,7 +37,7 @@ bun install --frozen-lockfile
 bun run build
 ```
 
-Use `./dist/ziptwig` in place of `./ziptwig` in this guide. For a local Docker build, run `docker build -t ziptwig:local .` and use `ziptwig:local` instead of pulling an image. The separate `dist/worker.js` build is for Cloudflare Workers.
+Use `./dist/ziptwig` in place of `./ziptwig` in this guide. For a local Docker build, run `docker build -t ziptwig:local .` and use `ziptwig:local` instead of pulling an image. `bun run build` also produces `dist/worker.js` for Cloudflare Workers. The build does not publish either artifact.
 
 ### PostgreSQL migrations
 

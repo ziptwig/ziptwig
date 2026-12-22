@@ -1,13 +1,97 @@
 # Contributing to ZipTwig
 
-Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md). Search existing issues first. Use one issue per reproducible problem or proposal. For a mismatch, name the Shlink version and operation, show a sanitized request and both responses, and state which runtime and database you used. For a proposal, explain who needs it, what should happen and how clients could be affected. Discuss breaking changes before writing code.
+Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md). Search existing issues before opening one. For a compatibility issue, include the Shlink version, operation, runtime, database, a sanitized request and both responses. For a proposal, explain who needs it and what should change. Discuss breaking changes before writing code.
 
-## From scenario to pull request
+## Set up a checkout
 
-1. Follow the [setup instructions](README.md). Use Bun with the frozen lockfile. Write application code, tooling and tests in strict TypeScript (`.ts`). JavaScript bundles are build outputs only. Prefer maintained dependencies and explain any new permissions or bundle cost.
-2. For a behavior change, follow the [OpenSpec and test-first workflow](.agents/skills/ziptwig-contract/SKILL.md). Write a concrete success case and the closest failure case. Capture the failing assertion before implementing the fix. Resolve disagreements between schema and behavior against the pinned server, then document the decision.
-3. Keep the change focused. Domain rules and use cases do not import provider bindings, HTTP frameworks or database drivers. Inject ports for writes. Keep SQL in adapters and read projections, and preserve transaction boundaries across all three backends.
-4. Run `bun run format`, `bun run check` and the affected tests. For API or storage changes, follow the [runtime checks](.agents/skills/ziptwig-runtime/SKILL.md). For documentation only, verify the examples and links you changed.
-5. Open a PR linking the issue and OpenSpec scenario. Include red and green evidence, a compatibility assessment, and migration and rollback instructions when relevant. State which checks you did not run. Never include a real short URL, API key, personal data or production logs.
+Use Git, Bash, [Bun 1.5.0](https://bun.com/) and the committed lockfile. Run commands from the repository root.
 
-Reviewers should check observable behavior, access control, data retention, concurrent writes, backend parity and the cost of the redirect path. Request changes for missing evidence or a weakened assertion. Keep unrelated refactors separate. Contributions are licensed under the [MIT license](LICENSE), except for files with their own attribution and terms.
+```sh
+bun install --frozen-lockfile
+bun run build
+bun run check
+```
+
+The build produces `dist/ziptwig` and `dist/worker.js`. Follow [Getting started](docs/guide/getting-started.md) with `./dist/ziptwig`, or run `bun run dev` with the same environment for hot reload. Keep credentials and test databases out of Git.
+
+Run `bun run docs:dev` for the searchable VitePress site. Use `bun run docs:build` to check links and `bun run docs:preview` to review the static build. Serve `docs/.vitepress/dist/` at the site root. The build does not publish it.
+
+## Plan a feature
+
+ZipTwig uses [GitHub Spec Kit](https://github.com/github/spec-kit). Start with the [constitution](.specify/memory/constitution.md). Each [numbered feature](specs/) keeps its requirements, design decisions and tasks together. A typo or a mechanical rename doesn't need a feature spec.
+
+For existing behavior, see the [Shlink API](specs/002-shlink-api/spec.md), [management console and project boundaries](specs/003-management-console/spec.md), [domain examples](specs/004-domain-examples/spec.md), [server and CLI distribution](specs/005-server-and-cli/spec.md) or [release policy](specs/006-release-management/spec.md).
+
+1. Create a conventional branch, for example `feat/custom-alias`. Use the [bundled generic commands](.specify/commands/) with your coding agent. They are Markdown instructions, not shell commands. Start with `speckit.specify` and describe the outcome, a failure case and what stays unchanged. Use `speckit.clarify` for open questions.
+2. Follow `speckit.plan` and `speckit.tasks`. Keep `spec.md`, `plan.md` and `tasks.md` in one numbered directory under `specs/`. Cite any superseded requirement by feature number and ID, for example `002-shlink-api FR-001`. See the [worked example](specs/001-spec-driven-development/).
+3. Run `speckit.analyze` before `speckit.implement`. Follow the [contract workflow](.agents/skills/ziptwig-contract/SKILL.md): capture the failing assertion, implement the smallest fix, then verify the affected callers. Mark only verified tasks complete.
+
+Without an agent, use the bundled scripts to create the directory and plan on your existing branch. Fill in the templates between commands. The active selection in `.specify/feature.json` is local. To resume an existing feature, set `SPECIFY_FEATURE_DIRECTORY` to its repository-relative path.
+
+```sh
+bash .specify/scripts/bash/create-new-feature.sh --short-name custom-alias 'Choose a custom alias'
+# Complete spec.md before planning.
+bash .specify/scripts/bash/setup-plan.sh
+# Complete plan.md before preparing tasks.
+bash .specify/scripts/bash/setup-tasks.sh
+# Write tasks.md in FEATURE_DIR using the printed TASKS_TEMPLATE, then check it.
+bun run spec:check
+```
+
+`spec:check` checks the prerequisites for every feature without switching your selection. It doesn't judge the design or verify task completion. Keep domain rules and use cases independent of HTTP frameworks, database drivers and host bindings. Write project code and tests in strict TypeScript. Follow the [runtime guidance](.agents/skills/ziptwig-runtime/SKILL.md) for storage, CI and packaging.
+
+## Open a pull request
+
+Use `<type>/<kebab-case>` for the branch and [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for **every** commit and the PR title. For example, use `fix/redirect-loop` and `fix(api): reject redirect loops`. Supported types are `feat`, `fix`, `perf`, `revert`, `docs`, `style`, `refactor`, `test`, `build`, `ci` and `chore`. Dependabot may use its own branch prefix.
+
+Put `!` before the colon for a breaking change, for example `feat(api)!: require a domain`. The PR title must also carry `!` if any commit uses it or a `BREAKING CHANGE:` footer. Choose the title for the highest release impact in the PR: it becomes the squash commit. Rebase rather than adding an automatic merge message.
+
+Run `bun run check` and the affected tests. The check covers TypeScript, Biome, feature prerequisites and the API contract. Use `bun run test:unit`, `bun run test:component`, `bun run test:integration` or `bun run test:e2e` for the relevant layer. `bun run test:worker` builds and runs the Worker on local workerd with native D1.
+
+Link the issue and feature directory. Include failures, fixes, verification, compatibility risks and any migration or rollback steps. Explain skipped checks. For prose changes, verify the examples and links. Never post credentials, private URLs, visitor records or production logs. Reviewers should check access control, data retention, concurrent writes, backend parity and redirect cost.
+
+The required **Merge gate** combines contribution policy, application checks and native Linux and macOS builds for AMD64 and ARM64. Editing the PR title reruns the checks. The workflow does not publish from a PR or push.
+
+## Compare with Shlink
+
+Use a local Docker socket and disposable data. Pull the reference and PostgreSQL images before starting the database matrix:
+
+```sh
+docker pull shlinkio/shlink:5.2.1@sha256:541d6ac3d3465e82588b716a48b3aa0d43ae5fec7c8b01ec78e8b185bef651f1
+docker pull postgres:18-alpine
+bun run compare
+```
+
+This compares SQLite, PostgreSQL and D1 against Shlink on SQLite, then PostgreSQL against Shlink on PostgreSQL. It checks status, headers, bodies, redirects, pixels, CLI output and persistent state. Generated cases cover invalid inputs and competing writes. To replay a sequence, use `ZIPTWIG_SEED=521 bun run compare`, replacing `521` with the reported seed. To isolate CLI behavior after building, use `ZIPTWIG_MATRIX=1 bun --no-env-file test ./test/e2e/reference.test.ts -t 'Shlink CLI'`.
+
+For client, proxy, outage and live-update checks, also install OpenSSL, `unzip` and sandboxed Chrome. Set `CHROME_EXECUTABLE_PATH` if needed. With the previous images available, run:
+
+```sh
+docker pull dunglas/mercure:v1.1.9@sha256:c897b2a65b8069a0fdd1c2c6b28da3fc027bf161fa32caafb07ce77514d9d30b
+docker pull docker.io/oven/bun@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
+mkdir -p .local
+client=shlink-web-client_4.9.1_dist.zip
+curl -fsSL -o ".local/$client" "https://github.com/getshlink/shlink-web-client/releases/download/v4.9.1/$client"
+ZIPTWIG_WEB_CLIENT=".local/$client" bun run test:e2e:external
+```
+
+Both comparisons write `.local/contract-coverage.json`. Review [known differences](contract/drift.json) before changing an assertion. Local startup checks do not prove that hosted providers work. `bun run compare:upstream` checks the current Shlink release and schema digest without changing either pin.
+
+## Automatic releases
+
+[CI and releases](.github/workflows/ci.yml) checks upstream drift every Monday at **04:17 UTC**. It also considers a release every other Monday, starting **4 January 2027**. The two-week interval runs across month and year boundaries. To release sooner, choose **Actions → CI and releases → Run workflow → main**. A manual run skips the wait, not the checks. Both paths publish stable versions only.
+
+The first release is `v0.1.0`. After that, the highest change since the last stable tag wins:
+
+| Squash commit | Release |
+| --- | --- |
+| `!` or a breaking-change footer | Major, including before 1.0 |
+| `feat` | Minor |
+| `fix`, `perf`, `revert` | Patch |
+| Only other changes, or no changes | No release |
+
+Don't edit the source version or push release tags. [git-cliff](cliff.toml) generates the Conventional Changelog. CI stamps the selected version into the build workspace before testing. Only the publisher can write releases and packages. It checks that the tested revision is still the protected `main` tip. It stages four archives, `CHANGELOG.md` and `SHA256SUMS` in a draft, publishes the tested multi-architecture GHCR image, then publishes the release with notes for that version and updates `latest`.
+
+If publication fails, inspect the draft, tag and registry before retrying. GitHub Releases and GHCR are separate services. Never reuse a published version. Check package visibility separately before announcing a release.
+
+Contributions use the [MIT license](LICENSE), except for files with their own terms, including [Spec Kit](.specify/LICENSE).

@@ -2,12 +2,18 @@ name: CI and releases
 
 on:
   schedule:
-    - cron: '17 4 * * 1'
+    # Weekly drift check; tools/release.ts selects alternate Mondays for publication.
+    - cron: "17 4 * * 1"
   workflow_dispatch:
   pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
   push:
-    branches: ['**']
-    tags: ['v*']
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -17,8 +23,69 @@ defaults:
     shell: bash
 
 jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Fetch the event commit, both sides of the comparison and release history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - &bun
+        name: Verify and install Bun 1.5.0
+        if: runner.os == 'macOS' || runner.arch == 'X64'
+        run: |
+          cd "$RUNNER_TEMP"
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) build=bun-linux-x64-baseline; digest=95e57eecbe15d4570b0353bad0e9eee33656c8a4e533aee867781adbe2da701d ;;
+            macOS-X64) build=bun-darwin-x64-baseline; digest=4a680c67c2534ead464546ef32f541a74de6559790ff9876e029e937d0dfc4ec ;;
+            macOS-ARM64) build=bun-darwin-aarch64; digest=f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67 ;;
+            *) exit 1 ;;
+          esac
+          curl -fsSLo bun.zip --retry 3 "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/$build.zip"
+          echo "$digest  bun.zip" | shasum -a 256 -c -
+          unzip -q bun.zip
+          test "$("./$build/bun" --version)" = 1.5.0
+          echo "$RUNNER_TEMP/$build" >> "$GITHUB_PATH"
+      - name: Check branch, PR title and every incoming commit
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: bun --no-env-file tools/conventions.ts
+      - name: Lint workflows and install git-cliff
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo lint.tgz --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  lint.tgz' | sha256sum -c -
+          tar -xzf lint.tgz actionlint
+          curl -fsSLo cliff.tgz --retry 3 https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-musl.tar.gz
+          echo 'fa21e2fc70046fcfd0e43e5e4613873ab799aff3d9dc8559c00d31b270e417d0  cliff.tgz' | sha256sum -c -
+          tar -xzf cliff.tgz git-cliff-2.14.2/git-cliff
+          echo "$RUNNER_TEMP/git-cliff-2.14.2" >> "$GITHUB_PATH"
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint" -color
+      - name: Test release timing, SemVer and changelogs in disposable repositories
+        run: bun test ./test/release/versions.ts
+      - name: Select SemVer and render release notes
+        id: release
+        if: >-
+          github.ref == 'refs/heads/main' && github.ref_protected &&
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: bun --no-env-file tools/release.ts >> "$GITHUB_OUTPUT"
+      - name: Stage changelog
+        if: steps.release.outputs.tag != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: notes/
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+
   verify:
-    runs-on: ubuntu-latest
+    needs: policy
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - &checkout
@@ -27,23 +94,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check release tag against the executable version
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      - *bun
+      - &stamp
+        name: Set the version before building and testing
+        env:
+          TAG: ${{ needs.policy.outputs.tag }}
         run: |
-          version="$GITHUB_REF_NAME"
-          core='(0|[1-9][0-9]*)'
-          [[ ${#version} -le 128 && "$version" =~ ^v$core\.$core\.$core(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]] || exit 1
-          jq -e --arg tag "$version" '"v" + .version == $tag' package.json
-
-      - name: Install Bun 1.5.0
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSLo bun-linux-x64-baseline.zip --retry 3 \
-            https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64-baseline.zip
-          echo '95e57eecbe15d4570b0353bad0e9eee33656c8a4e533aee867781adbe2da701d  bun-linux-x64-baseline.zip' | sha256sum --check
-          unzip -q bun-linux-x64-baseline.zip
-          test "$(./bun-linux-x64-baseline/bun --version)" = '1.5.0'
-          echo "$RUNNER_TEMP/bun-linux-x64-baseline" >> "$GITHUB_PATH"
+          if [[ -n "$TAG" ]]; then
+            jq --tab --arg version "${TAG#v}" '.version = $version' package.json > package.tmp
+            mv package.tmp package.json
+          fi
+          echo "BUILD_VERSION=$(jq -r .version package.json)" >> "$GITHUB_ENV"
 
       - name: Check and test
         run: |
@@ -56,7 +117,10 @@ jobs:
           bun run test:e2e
           bun run test:worker
           docker pull shlinkio/shlink:5.2.1@sha256:541d6ac3d3465e82588b716a48b3aa0d43ae5fec7c8b01ec78e8b185bef651f1
-          docker pull postgres:18-alpine
+          postgres=$(API_KEY="$(openssl rand -hex 32)" POSTGRES_PASSWORD="$(openssl rand -hex 32)" \
+            docker compose -f compose.yaml -f compose.postgres.yaml config --images | grep '^postgres:18-alpine@sha256:')
+          docker pull "$postgres"
+          docker tag "$postgres" postgres:18-alpine
           docker pull dunglas/mercure:v1.1.9@sha256:c897b2a65b8069a0fdd1c2c6b28da3fc027bf161fa32caafb07ce77514d9d30b
           docker pull docker.io/oven/bun@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
           client="$RUNNER_TEMP/shlink-web-client_4.9.1_dist.zip"
@@ -69,24 +133,22 @@ jobs:
         run: bun run compare:upstream
 
   native:
+    needs: policy
     strategy:
       matrix:
         include:
-          - {runner: macos-15-intel, os: darwin, arch: amd64}
-          - {runner: macos-15, os: darwin, arch: arm64}
-          - {runner: ubuntu-24.04, os: linux, arch: amd64}
-          - {runner: ubuntu-24.04-arm, os: linux, arch: arm64}
+          - { runner: macos-15-intel, os: darwin, arch: amd64 }
+          - { runner: macos-15, os: darwin, arch: arm64 }
+          - { runner: ubuntu-24.04, os: linux, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, os: linux, arch: arm64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:
       TARGET: ${{ matrix.os }}-${{ matrix.arch }}
     steps:
       - *checkout
-      - name: Install Bun for macOS
-        if: matrix.os == 'darwin'
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.5.0
+      - *stamp
+      - *bun
       - name: Build the native macOS executable
         if: matrix.os == 'darwin'
         run: |
@@ -100,9 +162,11 @@ jobs:
           docker build --provenance=false -t ziptwig:local \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            --label "org.opencontainers.image.version=$BUILD_VERSION" \
             --label org.opencontainers.image.licenses=MIT .
-          export API_KEY="$(openssl rand -hex 32)" POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          API_KEY=$(openssl rand -hex 32)
+          POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          export API_KEY POSTGRES_PASSWORD
           compose=(docker compose -f compose.yaml)
           trap '"${compose[@]}" down -v' EXIT
           for db in sqlite postgres; do
@@ -125,20 +189,22 @@ jobs:
           tar -czf "$archive" LICENSE contract/CLI-LICENSE -C dist ziptwig
           cd "$(mktemp -d)"
           tar -xzf "$archive"
-          export API_KEY="$(openssl rand -hex 32)"
+          API_KEY=$(openssl rand -hex 32)
+          export API_KEY
           ./ziptwig &
           pid=$!
           trap 'kill "$pid"' EXIT
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8787/rest/health
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8787/rest/health \
+            | jq -e --arg version "$BUILD_VERSION" '.status == "pass" and .version == $version'
           ./ziptwig short-url:create https://example.org/article --custom-slug article -n
           curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://127.0.0.1:8787/article \
             | grep -Fx '302 https://example.org/article'
 
       - name: Save the tested image
-        if: matrix.os == 'linux' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: matrix.os == 'linux' && needs.policy.outputs.tag != ''
         run: docker save ziptwig:local | gzip -1 > "release/image-$TARGET.tar.gz"
       - name: Stage release files
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: needs.policy.outputs.tag != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ env.TARGET }}
@@ -148,14 +214,30 @@ jobs:
           retention-days: 2
           overwrite: true
 
+  gate:
+    name: Merge gate
+    if: always()
+    needs: [policy, verify, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require every check
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+        run: test "$RESULTS" = success,success,success
+
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [verify, native]
-    runs-on: ubuntu-latest
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.policy.outputs.tag != ''
+    needs: [policy, gate]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
       group: release-${{ github.repository }}
-      queue: max
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: write
@@ -168,34 +250,32 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          version: ${{ needs.policy.outputs.tag }}
         run: |
-          version="$GITHUB_REF_NAME"
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$version" --jq "[.[] | select(.ref == \"refs/tags/$version\")] | length")" = 0
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          latest=false
-          prerelease=true
-          if [[ "$version" != *-* ]]; then
-            latest=true
-            prerelease=false
-          fi
 
           archives=(ziptwig-{darwin,linux}-{amd64,arm64}.tar.gz)
-          sha256sum "${archives[@]}" > SHA256SUMS
-          gh release create "$version" --verify-tag --draft --prerelease="$prerelease" \
-            --title "ZipTwig $version" --generate-notes \
-            --notes "Server and CLI: docker pull $image:$version" "${archives[@]}" SHA256SUMS
+          sha256sum "${archives[@]}" CHANGELOG.md > SHA256SUMS
+          printf "\nServer and CLI: \`docker pull %s:%s\`\n" "$image" "$version" >> NOTES.md
+          gh release create "$version" --target "$GITHUB_SHA" --draft \
+            --title "ZipTwig $version" --notes-file NOTES.md "${archives[@]}" CHANGELOG.md SHA256SUMS
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
           sources=()
           for arch in amd64 arm64; do
             docker load -i "image-linux-$arch.tar.gz"
             test "$(docker inspect --type image --format '{{.Architecture}}' ziptwig:local)" = "$arch"
+            test "$(docker inspect --type image --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' ziptwig:local)" = "$GITHUB_SHA"
+            test "$(docker inspect --type image --format '{{index .Config.Labels "org.opencontainers.image.version"}}' ziptwig:local)" = "${version#v}"
             ref="$image:build-$GITHUB_RUN_ID-$arch"
             docker tag ziptwig:local "$ref"
             docker push "$ref"
-            sources+=("$ref")
+            sources+=("$(docker inspect --type image --format '{{index .RepoDigests 0}}' "$ref")")
           done
           docker buildx imagetools create --tag "$image:$version" "${sources[@]}"
-          gh release edit "$version" --draft=false --latest="$latest"
-          if [[ "$latest" == true ]]; then
-            docker buildx imagetools create --tag "$image:latest" "$image:$version"
-          fi
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release edit "$version" --draft=false --latest
+          docker buildx imagetools create --tag "$image:latest" "$image:$version"

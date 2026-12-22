@@ -1,6 +1,6 @@
 ## Problem and scope
 
-Link the issue and OpenSpec scenario. Describe what a client or operator will notice.
+Link the issue and the Spec Kit feature directory for behavior changes. Describe what a client or operator will notice. Use a conventional title with `!` for breaking changes: the squash title determines the release.
 
 ## Evidence
 

@@ -60,7 +60,9 @@ curl -i -X OPTIONS "$DEFAULT_ORIGIN/rest/v3/short-urls" \
 
 Expect `204` and `Access-Control-Allow-Origin: https://console.example.org`. Repeat with an origin not on the list: the status can still be `204`, but there should be no `Access-Control-Allow-Origin` header.
 
-**Outbound title lookups.** Keep `AUTO_RESOLVE_TITLES=false` unless you need the server to fetch page titles. To opt in, set it to `true` and use `TITLE_ALLOWED_ORIGINS` for exact trusted public HTTP(S) origins, for example `https://docs.example.org,https://www.example.org`. Each redirect during the lookup must stay on the allowlist. If lookup fails, the link is still saved. Leave `TITLE_ALLOW_LOOPBACK` unset outside isolated native test instances. The title allowlist does not limit where short links may send visitors.
+**Outbound title lookups.** Keep `AUTO_RESOLVE_TITLES=false` unless you need the server to fetch page titles. To opt in, set it to `true` and use `TITLE_ALLOWED_ORIGINS` for exact trusted public HTTP(S) origins, for example `https://docs.example.org,https://www.example.org`. Each redirect during the lookup must stay on the allowlist. Native servers connect to a vetted public address without a second DNS lookup. Deployed Workers rely on [Cloudflare’s outbound IP protections](https://developers.cloudflare.com/workers/runtime-apis/fetch/#outbound-fetch-ip-protections); use hostnames, not IP literals. Leave `TITLE_ALLOW_LOOPBACK` unset outside isolated native test instances. The title allowlist does not limit where short links may send visitors.
+
+A lookup reads at most 64 KiB of HTML and has a three-second timeout. Each process or Worker isolate handles up to eight lookups at once. If a lookup fails or all slots are busy, ZipTwig still saves the link without the fetched title.
 
 ## Put the server behind a reverse proxy
 

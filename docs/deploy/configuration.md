@@ -23,7 +23,7 @@ Use `true` or `false` for switches. Leave optional settings unset to use their d
 | `DATABASE_URL` | Selects PostgreSQL. [Migrate first](/deploy/#postgresql-migrations). Required on Vercel and Lambda. Workers use the `DB` binding instead. |
 | `PG_POOL_SIZE` | Maximum PostgreSQL connections per instance: 8 standalone, 2 on Lambda or Vercel. |
 | `POSTGRES_PASSWORD_FILE` | Native executable only. Reads a password from a file and replaces the password in `DATABASE_URL` for the process. A nonempty URL and password file are required when using this setting. The supplied PostgreSQL Compose override sets it for you. |
-| `TIMEZONE` | `UTC`. Use an IANA name such as `Europe/Warsaw` for local date parsing and display. Send an explicit offset when clocks change. |
+| `TIMEZONE` | `UTC`. Use an IANA name such as `Europe/Warsaw` for local date parsing, report filters, and display. This does not change stored instants. Send an explicit offset when clocks change. |
 
 ## Access and browser clients
 
@@ -48,11 +48,11 @@ Use `true` or `false` for switches. Leave optional settings unset to use their d
 | `DELETE_SHORT_URL_THRESHOLD` | `15`. Blocks deletion when a link has more than 15 visits. An explicitly empty value turns protection off. |
 | `REDIRECT_STATUS_CODE` | `302`. Also accepts `301`, `307` and `308`. A permanent redirect can remain cached after a destination changes. |
 | `REDIRECT_EXTRA_PATH_MODE` | `default` requires an exact match for the short code. If there is no exact match, `append` adds the extra path to the destination and `ignore` discards it. |
-| `REDIRECT_CACHE_VISIBILITY`, `REDIRECT_CACHE_LIFETIME` | For `301` and `308`, the defaults are `private` and 30 seconds. Visibility accepts `private` or `public`; the lifetime must be a positive number of seconds. Cached redirects can bypass rules, counts and visit limits. |
+| `REDIRECT_CACHE_VISIBILITY`, `REDIRECT_CACHE_LIFETIME` | For `301` and `308`, the defaults are `private` and 30 seconds. Set `public` only for redirects that are safe to share between visitors. The lifetime must be a positive number of seconds. Cached redirects can bypass rules, counts and visit limits. |
 | `DEFAULT_BASE_URL_REDIRECT` | Optional destination for requests to the site root. |
 | `DEFAULT_INVALID_SHORT_URL_REDIRECT` | Optional destination for an invalid short link. |
 | `DEFAULT_REGULAR_404_REDIRECT` | Optional destination for other missing pages. |
-| `ROBOTS_USER_AGENTS`, `ROBOTS_ALLOW_ALL_SHORT_URLS` | `*` and `false`. By default, `robots.txt` allows crawlers to follow links marked `crawlable`. Set a comma-separated list of user agents to target specific crawlers. This does not restrict access. |
+| `ROBOTS_USER_AGENTS`, `ROBOTS_ALLOW_ALL_SHORT_URLS` | `*` and `false`. By default, `robots.txt` allows crawlers to follow links marked `crawlable`. Set a comma-separated list of user agents to target specific crawlers. Set `ROBOTS_ALLOW_ALL_SHORT_URLS=true` to allow crawling regardless of a link's `crawlable` flag. Neither setting restricts access. |
 
 [Domain redirects](/api/domains#operation-setDomainRedirects) override the corresponding default for that hostname. They do not configure DNS or TLS.
 

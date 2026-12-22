@@ -4,7 +4,7 @@ ZipTwig targets complete HTTP compatibility with Shlink 5.2.1. A route count is 
 
 ## Choose the workflow
 
-- For behavior, load [.agents/skills/ziptwig-contract/SKILL.md](.agents/skills/ziptwig-contract/SKILL.md). Start with an OpenSpec scenario, run its failing test, implement the smallest fix, then refactor and verify. Record the observed failure and success in the PR. Do not invent a red run for existing behavior.
+- For behavior, load [.agents/skills/ziptwig-contract/SKILL.md](.agents/skills/ziptwig-contract/SKILL.md). Follow the [Spec Kit constitution](.specify/memory/constitution.md) and [feature workflow](CONTRIBUTING.md#plan-a-feature). Use `.specify/commands/speckit.*.md` and the [numbered feature records](specs/) for this repository. Record observed failures and successes in the PR. Do not invent a red run for existing behavior.
 - For storage, runtime, CI or packaging, also load [.agents/skills/ziptwig-runtime/SKILL.md](.agents/skills/ziptwig-runtime/SKILL.md). Preserve Cloudflare Workers + D1, Bun + SQLite or PostgreSQL, Vercel, AWS Lambda and Docker Compose.
 - For the public website or documentation UI, read [DESIGN.md](DESIGN.md) first. Use [frontend-design](.agents/skills/frontend-design/SKILL.md) when designing or changing the interface and [web-design-guidelines](.agents/skills/web-design-guidelines/SKILL.md) with its bundled rules for review. Keep VitePress controls and use Lucide Vue for new icons. Verify the built site on desktop and mobile. These design skills do not apply to backend-only changes.
 - For prose-only edits, check sources, terminology and links. Do not manufacture a spec change or run an unrelated suite.

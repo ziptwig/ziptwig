@@ -14,7 +14,7 @@ Check how your client detects features. ZipTwig reports its own `version` in the
 
 ## Run management commands
 
-The [CLI reference](/cli/) documents commands from the pinned 5.2.1 catalog. Use `./ziptwig help short-url:create` for the syntax supported by your installed binary. The CLI works directly with SQLite or PostgreSQL, not with D1 or a remote HTTP API. Errors include native diagnostics, not PHP stack traces.
+The [CLI reference](/cli/) documents commands from the pinned 5.2.1 catalog. Use `./ziptwig help short-url:create` for the syntax supported by your installed binary. The CLI works directly with SQLite or PostgreSQL, not with D1 or a remote HTTP API. Errors include native diagnostics, not PHP stack traces. Shell completion targets `ziptwig`; its debug log records suggestions, not command arguments.
 
 Renaming a console-managed API key preserves its links. If you delete the key and reuse its name, the new key does not inherit those links. [Environment keys](/guide/security) still identify authors by name.
 
@@ -34,21 +34,18 @@ Renaming a console-managed API key preserves its links. If you delete the key an
 
 | Area | ZipTwig behavior |
 | --- | --- |
-| Titles | Automatic lookups are off. [Allow trusted origins](/guide/security#separate-browser-and-outbound-origins) to enable them. Titles end at a complete UTF-8 character within 512 bytes. |
+| Titles | Shlink fetches titles by default; ZipTwig requires you to [opt in and allow trusted origins](/guide/security#separate-browser-and-outbound-origins). ZipTwig ignores apparent titles in scripts and comments, recognizes a Unicode byte-order mark without a declared charset, and truncates stored titles to complete UTF-8 characters within 512 bytes. |
 | Deletion | By default, ZipTwig blocks deletion through the API once a link has more than 15 visits. Shlink's default has no threshold. An explicitly empty `DELETE_SHORT_URL_THRESHOLD` disables the protection in ZipTwig. |
-| URLs and methods | Default ports share a host identity. Ambiguous authorities, script URLs and data URLs are rejected. Only `GET` and `HEAD` resolve short links. |
-| Searches | SQLite and D1 fold ASCII case; PostgreSQL matches case sensitively. Locale affects sort order. `%` and `_` act as wildcards. |
-| Rules and reports | IPv6 rules are evaluated. Geography depends on the provider. Browser and bot checks inspect at most 2,048 characters and 8,192 bytes of the user agent, respectively. |
-| Input limits | Bodies are limited to 2,000,000 bytes and JSON to 511 nesting levels. Dates accept up to 512 characters, not every PHP expression. Use ISO 8601 with an offset. |
-| Concurrent writes | If two requests try to create links with the same short code on one domain, only one link is created. Equivalent `findIfExists` requests reuse a link. If a link has one visit left, only one visitor gets the redirect. |
+| URLs and methods | Hostnames and their default ports share one identity; non-default ports remain distinct. ZipTwig rejects ambiguous authorities, script URLs and data URLs. Only `GET` and `HEAD` resolve short links. Requests outside `BASE_PATH` return `404` without tracking, and fallback redirects never forward a request body. |
+| Searches | SQLite and D1 fold ASCII case; PostgreSQL matches case sensitively and its locale can change sort and page order. `%` and `_` act as wildcards. The search term `0` disables the link search filter but still matches tags in a tag search. |
+| Redirect rules and visitor data | For rules submitted as an indexed object, the write response retains input order; a subsequent read and redirects use priority order. ZipTwig evaluates IPv6 rules that can fail on Shlink 5.2.1. Geography depends on the provider. Browser and bot checks inspect at most 2,048 characters and 8,192 bytes of the user agent, respectively. |
+| Date parsing | Named time zones, ISO weeks and relative calendar expressions are supported within 512 characters, not the full PHP date grammar. Prefer ISO 8601 with an explicit offset. ZipTwig preserves the exact instant across daylight-saving overlaps; Shlink 5.2.1 can reload the second occurrence of a local time as the first. |
+| Request limits | Bodies are limited to 2,000,000 bytes, JSON to 511 nesting levels, and forms to 1,000 fields and 64 bracket levels. File uploads are not supported. Single-step shortening requires one scalar `apiKey`: duplicate parameters, bracketed keys, leading spaces or NUL suffixes return `401`. Prefer the [header-authenticated endpoint](/api/#authentication). |
+| Concurrent writes | If two requests try to create links with the same short code on one domain, only one link is created. Equivalent `findIfExists` requests reuse a link, and only one request can consume the last available visit. Parallel Shlink 5.2.1 workers on PostgreSQL can admit both requests or return a stale edit response even when both edits persist. |
 | Operations | Use `DEFAULT_ORIGIN` and `DATABASE_URL` rather than Shlink's domain/protocol and database settings. ZipTwig does not use Shlink's Redis or RabbitMQ settings. GeoLite refresh and Matomo history transfer are [native maintenance commands](/deploy/configuration#maintenance-commands), not continuous background jobs. |
 
-## What the comparison measures
+## What to verify before cutover
 
-The database matrix compares SQLite, local Workers D1 and PostgreSQL with the reference server. It checks status, media type, selected headers, bodies, redirect locations and pixel bytes. The main fixtures align the title and deletion settings; separate profiles check stock defaults. Readiness covers `200` and `503`.
+The local comparison checks SQLite, local Workers D1, and PostgreSQL against Shlink. It matches title and deletion settings for like-for-like checks and tests stock defaults separately. Operation coverage does not guarantee identical behavior for all inputs, concurrent workloads, provider data, or hosted environments.
 
-The CLI comparison checks help and invalid options for every command, plus list formats, completion, prompts and changes to links and tags. It compares stdout, stderr and exit status with Shlink 5.2.1.
-
-Run `bun run compare` with the pinned Docker images listed in the repository README. See `.local/contract-coverage.json` for operation and response coverage. For browser, SDK, proxy and recovery tests, set `ZIPTWIG_WEB_CLIENT` to the Web Client archive path and run `bun run test:e2e:external`. Bun reports each test separately.
-
-These are local checks. They don't establish identical behavior for all inputs, concurrent workloads, provider data or hosted environments. Test the routes, permissions and storage of your own deployment before cutover.
+Test your own client, permissions, routing, and storage before moving traffic. A reachable database is not enough for readiness: [check that the default domain is usable](/deploy/#configure-ingress-and-check-readiness). See the [exception register](https://github.com/rafalopilowski1/ziptwig/blob/main/contract/exceptions.json) for deliberate differences and [CONTRIBUTING.md](https://github.com/rafalopilowski1/ziptwig/blob/main/CONTRIBUTING.md) to run the comparison.
