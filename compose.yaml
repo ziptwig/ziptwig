@@ -1,0 +1,22 @@
+services:
+  app:
+    image: ${ZIPTWIG_IMAGE:-ziptwig:local}
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env.runtime
+        required: false
+    environment:
+      API_KEY: ${API_KEY:?Set API_KEY to at least 32 random characters}
+      DEFAULT_ORIGIN: ${DEFAULT_ORIGIN:-http://127.0.0.1:8787}
+      DATABASE_URL: ""
+      HOST: 0.0.0.0
+      PORT: "8080"
+      SQLITE_PATH: /var/lib/ziptwig/ziptwig.sqlite
+    ports:
+      - "127.0.0.1:8787:8080"
+    volumes:
+      - sqlite_data:/var/lib/ziptwig
+
+volumes:
+  sqlite_data:

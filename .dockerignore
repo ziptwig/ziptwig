@@ -1,0 +1,14 @@
+**
+!package.json
+!bun.lock
+!bunfig.toml
+!tsconfig.json
+!server.ts
+!src/
+!src/**
+!contract/
+!contract/cli.json
+!contract/CLI-LICENSE
+!migrations/
+!migrations/**
+**/.env*

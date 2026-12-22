@@ -1,0 +1,47 @@
+x-postgres-client: &postgres-client
+  secrets:
+    - postgres_password
+  environment:
+    DATABASE_URL: postgresql://ziptwig@postgres:5432/ziptwig
+    POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ziptwig
+      POSTGRES_DB: ziptwig
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -U, ziptwig, -d, ziptwig]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *postgres-client
+    image: ${ZIPTWIG_IMAGE:-ziptwig:local}
+    pull_policy: never
+    command: [migrate:pg]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *postgres-client
+    volumes: !reset []
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+
+secrets:
+  postgres_password:
+    environment: POSTGRES_PASSWORD
