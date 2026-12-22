@@ -54,7 +54,7 @@ A PostgreSQL major-version upgrade is a separate operation. For the bundled Comp
 
 Terminate HTTPS at the ingress and keep the origin listener private. Allowlist the short-link hostnames you serve and preserve the original host, path, and query string. `DEFAULT_ORIGIN` must not contain a path; use `BASE_PATH=/go` to mount the entire app at `/go` and forward that prefix unchanged. Route each additional short domain to the same deployment: setting a domain through the API does not provision DNS or TLS.
 
-Do not cache tracked redirects at the ingress: a cached response skips ZipTwig's rules, visit limits, and counting. Strip untrusted `CF-Connecting-IP` headers. Enable `TRUST_CF_CONNECTING_IP=true` on a native deployment only if a trusted ingress overwrites the header and clients cannot bypass the ingress. See [Security](/guide/security) for credentials and proxy trust.
+Do not cache tracked redirects at the ingress: a cached response skips ZipTwig's rules, visit limits, and counting. Strip untrusted `CF-Connecting-IP` headers. Use `--trust-cf-connecting-ip=true` on a native deployment only if a trusted ingress overwrites the header and clients cannot bypass the ingress. See [Security](/guide/security) for credentials and proxy trust.
 
 Request `/rest/health` (or `/go/rest/health` with the mount). Expect HTTP `200` and `"status":"pass"`; `503` means the database or its default domain is not ready. `./ziptwig health` checks the local listener using `PORT` and `BASE_PATH`. In staging, follow the [getting-started flow](/guide/getting-started) to create a disposable link, check its redirect without following it, and confirm the visit is recorded.
 

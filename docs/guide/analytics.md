@@ -79,6 +79,8 @@ Skipped requests do not create visit notifications or consume a visit from `maxV
 
 On a native deployment, [`visit:download-db`](/cli/visit#command-visit-download-db) refreshes the local GeoLite2 City file. The server picks up replacements without a restart. Existing visit records do not change automatically. [`visit:locate`](/cli/visit#command-visit-locate) uses addresses already stored in the database; it cannot recover addresses that were never saved. Treat its output as sensitive because it can print those addresses. Use `--retry` to revisit empty locations and `--retry --all` to recalculate existing locations after confirmation. Recalculation can reduce precision if the stored address is anonymized. These commands do not update Cloudflare's location metadata.
 
+Use the same GeoLite2 file as the server by putting `--geolite-db-path=/path/to/GeoLite2-City.mmdb` before `visit:download-db` or `visit:locate`.
+
 [`integration:matomo:send-visits`](/cli/integration#command-integration-matomo-send-visits) sends stored visits from a selected date range. ZipTwig does not send new visits to Matomo automatically. Review the [configuration](/deploy/configuration#maintenance-commands), data privacy and date range first: the command does not check whether a visit has already been sent.
 
 ## Subscribe to live updates with Mercure

@@ -11,6 +11,7 @@ const settings: Record<string, string> = {
 	PG_POOL_SIZE: "8",
 	DISABLE_TRACKING_FROM: "",
 	SKIP_INITIAL_GEOLITE_DOWNLOAD: "false",
+	GEOLOCATION_STRATEGIES: "",
 	GEOLITE_DB_PATH: "",
 	GEOLITE_DOWNLOAD_URL: "",
 	TRUST_CF_CONNECTING_IP: "false",

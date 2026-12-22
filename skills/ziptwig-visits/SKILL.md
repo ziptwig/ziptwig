@@ -44,3 +44,7 @@ Put `--geolite-db-path=/path/to/GeoLite2-City.mmdb` before `visit:download-db` o
 Use `--geolite-download-url` only with a public, credential-free mirror URL. Keep `GEOLITE_LICENSE_KEY` and any private or signed `GEOLITE_DOWNLOAD_URL` in the environment, not in arguments. Set `--trust-cf-connecting-ip=true` only if a trusted proxy overwrites `CF-Connecting-IP` and clients cannot reach the origin directly.
 
 On versions with GeoLite2 hot reload, replace the configured file atomically from the same directory. The server loads a valid replacement without restarting, keeps its old reader on reload failure, and does not change stored visits.
+
+## Use Cloudflare headers on Bun
+
+For Cloudflare-only geolocation, start with `--geolocation-strategies=cloudflare --trust-cf-connecting-ip=true`. Enable Cloudflare's **Add visitor location headers** transform. In addition to protecting `CF-Connecting-IP`, ensure the proxy replaces or strips every client-supplied location header, even when it cannot supply a value. Workers use platform metadata and do not need these flags.

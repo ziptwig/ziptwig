@@ -1,8 +1,12 @@
+import { cloudflareLocation } from "./cloudflare-location";
 import { geoLitePath, geolocationEnabled, refreshGeoLite } from "./geolite";
 import { LiveGeoIp } from "./live-geo-ip";
 
 export async function serverGeoIp(env: NodeJS.ProcessEnv) {
 	if (!geolocationEnabled(env)) return;
+	if (env.GEOLOCATION_STRATEGIES?.trim() === "cloudflare") {
+		return env.TRUST_CF_CONNECTING_IP === "true" ? cloudflareLocation : undefined;
+	}
 	const path = geoLitePath(env);
 	const automatic = env.GEOLITE_LICENSE_KEY || env.GEOLITE_DOWNLOAD_URL;
 	if (!automatic && !env.GEOLITE_DB_PATH) return;
