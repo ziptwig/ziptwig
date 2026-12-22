@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { withServer } from "../../support/harness/fixtures";
 import { interrupted, withReference } from "../../support/harness/reference";
+import { type Brand, normalizeProblem } from "../../support/identity";
 import { botCases, browserCases, dateCases } from "./classification-corpus";
 
 const apiKey = crypto.randomUUID();
@@ -58,7 +59,7 @@ interface Client {
 	request(path: string, init?: RequestInit): Promise<Response>;
 	api(path: string, method?: string, body?: object): Promise<ApiResponse>;
 	success(path: string, method?: string, body?: object): Promise<unknown>;
-	name: string;
+	name: Brand;
 }
 
 interface ClassificationSummary {
@@ -73,7 +74,7 @@ interface ClassificationSummary {
 	dateQueries: number;
 }
 
-function client(base: URL, name: string): Client {
+function client(base: URL, name: Brand): Client {
 	async function request(path: string, init?: RequestInit) {
 		return fetch(new URL(path, base), {
 			...init,
@@ -103,7 +104,7 @@ function client(base: URL, name: string): Client {
 		);
 		const value: unknown = JSON.parse(text);
 		if (status !== 200) equal(problem.parse(value).status, status, `${label}: problem status`);
-		return { status, type, body: value };
+		return { status, type, body: normalizeProblem(name, type, value) };
 	}
 	async function success(path: string, method?: string, body?: object) {
 		const result = await api(path, method, body);
@@ -363,7 +364,7 @@ async function compareServers(reference: URL, native: URL): Promise<Classificati
 	};
 }
 
-async function collect(base: URL, name: string) {
+async function collect(base: URL, name: Brand) {
 	const server = client(base, name);
 	return { agents: await collectAgents(server), dates: await collectDates(server) };
 }
