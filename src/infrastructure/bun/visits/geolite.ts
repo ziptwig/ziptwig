@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { type MaintenanceLease, withMaintenanceLock } from "../maintenance-lock";
 import { loadGeoIpLookup } from "./geo-ip";
 
 const refreshAfter = 30 * 24 * 60 * 60 * 1000;
@@ -19,6 +20,14 @@ export async function refreshGeoLite(
 	start: (update: boolean) => void,
 ): Promise<Update> {
 	if (!geolocationEnabled(env)) return "disabled";
+	return withMaintenanceLock(env, "geolocation-db-update", (lease) => updateGeoLite(env, start, lease));
+}
+
+async function updateGeoLite(
+	env: NodeJS.ProcessEnv,
+	start: (update: boolean) => void,
+	lease?: MaintenanceLease,
+): Promise<Update> {
 	const path = geoLitePath(env);
 	const file = Bun.file(path);
 	const exists = await file.exists();
@@ -38,7 +47,10 @@ export async function refreshGeoLite(
 				suffix: "tar.gz",
 			}).toString();
 		}
-		const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+		const timeout = AbortSignal.timeout(120_000);
+		const response = await fetch(url, {
+			signal: lease ? AbortSignal.any([timeout, lease.signal]) : timeout,
+		});
 		if (!response.ok) {
 			await response.body?.cancel();
 			throw new Error("GeoLite download failed");
@@ -56,12 +68,14 @@ export async function refreshGeoLite(
 		try {
 			const staging = join(temp, "GeoLite2-City.mmdb");
 			await Bun.write(staging, member);
+			if (lease) await lease.verify();
 			await rename(staging, path);
 		} finally {
 			await rm(temp, { recursive: true, force: true });
 		}
 		return "downloaded";
 	} catch {
+		lease?.signal.throwIfAborted();
 		// Do not print transport errors that may include the URL's license key.
 		return exists ? "update-failed" : "download-failed";
 	}

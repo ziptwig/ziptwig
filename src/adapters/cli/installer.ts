@@ -8,6 +8,7 @@ import {
 	saveConfig,
 	validateConfig,
 } from "../../infrastructure/bun/installer-config";
+import { withMaintenanceLock } from "../../infrastructure/bun/maintenance-lock";
 import { refreshGeoLite } from "../../infrastructure/bun/visits/geolite";
 import { parse } from "./console/arguments";
 import { terminal } from "./console/terminal";
@@ -18,19 +19,23 @@ const usage =
 const secrets = new Set(["DATABASE_URL", "API_KEY", "GEOLITE_LICENSE_KEY", "MERCURE_JWT_SECRET"]);
 
 async function initialize(settings: NodeJS.ProcessEnv, skipDownload: boolean) {
-	if (settings.DATABASE_URL) {
-		const pg = postgres(settings.DATABASE_URL, 1);
-		try {
-			await pg.migrate();
-		} finally {
-			await pg.close();
+	await withMaintenanceLock(Bun.env, "db:schema", async () => {
+		if (settings.DATABASE_URL) {
+			const pg = postgres(settings.DATABASE_URL, 1);
+			try {
+				await pg.migrate();
+			} finally {
+				await pg.close();
+			}
+		} else {
+			if (!settings.SQLITE_PATH && !existsSync(".local")) await Bun.write(".local/.gitignore", "*\n");
+			openDatabase(settings.SQLITE_PATH || ".local/ziptwig.sqlite").close();
 		}
-	} else {
-		if (!settings.SQLITE_PATH && !existsSync(".local")) await Bun.write(".local/.gitignore", "*\n");
-		openDatabase(settings.SQLITE_PATH || ".local/ziptwig.sqlite").close();
-	}
+	});
 	if (!skipDownload && (settings.GEOLITE_LICENSE_KEY || settings.GEOLITE_DOWNLOAD_URL)) {
-		const result = await refreshGeoLite(settings, () => console.info("Downloading GeoLite2..."));
+		const result = await refreshGeoLite({ ...Bun.env, ...settings }, () =>
+			console.info("Downloading GeoLite2..."),
+		);
 		if (result === "download-failed" || result === "update-failed")
 			throw new Error("GeoLite2 unavailable.");
 	}

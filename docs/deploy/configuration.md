@@ -87,7 +87,7 @@ Redis and RabbitMQ delivery are available on a persistent Bun server, not a Work
 
 `--redis-servers` accepts only credential-free URLs. For standalone, Cluster seed or Sentinel authentication, omit that flag and inject `REDIS_SERVERS` privately with credentials in each URL (percent-encode reserved characters). Prefer `rediss://` (also `tls://`) over `redis://` (also `tcp://`) for network connections. In Sentinel mode, TLS protects discovery only; as in Shlink 5.2.1, the connection to the primary is unencrypted, so keep it on a trusted private network. The Sentinel account must allow discovery and subscribe to `+switch-master` to follow promotions. Do not enable ioredis debug logging in environments with secrets.
 
-Redis uses classic Pub/Sub with the original [Shlink event channels](/guide/analytics#publish-to-redis-or-rabbitmq). `CACHE_NAMESPACE` does not prefix those channels. Notifications can be missed during downtime or failover; ZipTwig does not queue them for later delivery or use Redis for caches or locks.
+Redis uses classic Pub/Sub with the original [Shlink event channels](/guide/analytics#publish-to-redis-or-rabbitmq). `CACHE_NAMESPACE` does not prefix those channels. Notifications can be missed during downtime or failover; ZipTwig does not queue them for later delivery.
 
 ## Maintenance commands
 
@@ -116,6 +116,28 @@ To enable live delivery, inject `MATOMO_API_TOKEN` before starting the server:
 `env-var:read` reads the pinned Shlink environment namespace and may report Shlink defaults rather than the live ZipTwig settings above. Do not copy a Shlink `.env` verbatim. ZipTwig does not implement a general `_FILE` override for server settings. The native server reads `POSTGRES_PASSWORD_FILE` for PostgreSQL, and the Matomo CLI's compatible environment reader accepts `_FILE` for its settings.
 
 The optional [Shlink data transfer](/guide/migration) uses `short-url:import shlink --extended`, not runtime environment settings.
+
+### Redis maintenance locks
+
+Use the same [Redis connection](#redis-connection) and `--cache-namespace` on every native server and CLI instance that shares a database or GeoLite file. Use a distinct namespace per independent installation on that Redis service. The default is `Shlink`. ZipTwig prefixes its lock keys with `ziptwig:lock:`; they do not coordinate with Shlink processes. Pub/Sub can remain off.
+
+For example, to refresh an SQLite deployment's shared GeoLite file over a credential-free Redis connection:
+
+```sh
+./ziptwig --redis-servers=rediss://redis.example.com:6379 --cache-namespace=shortlinks \
+  --sqlite-path=/srv/ziptwig/links.sqlite --geolite-db-path=/srv/ziptwig/GeoLite2-City.mmdb \
+  visit:download-db
+```
+
+- If another `visit:locate` is already running in the same namespace, the new command skips and exits with status `2`.
+- Server startup, the installer, `visit:download-db` and the refresh step in `visit:locate` wait for the same lease and recheck the file after acquiring it. This avoids downloading the same archive twice when processes share the target file.
+- Installer initialization and explicit `db:create`, `db:migrate` and `migrate:pg` calls wait for a separate, shared schema lease. Database transactions still protect migrations.
+
+Blocking commands retry contention for up to three minutes. The owner renews its 30-second lease while working. If ZipTwig cannot confirm the lease, the command fails rather than starting or proceeding to the next protected step. It cannot undo completed changes or interrupt a database operation already in progress.
+
+Use a Redis ACL that permits `SET`, `EVAL`, `GET`, `PEXPIRE` and `DEL` on the lock keys, in addition to the commands needed by your connection topology. Do not evict lock keys. A Redis restart or failover to a replica can lose a live lease. Before restarting maintenance after a failover, check that the original job has stopped.
+
+Without a Redis connection (`--redis-servers` or private `REDIS_SERVERS`), those commands run without cross-process coordination through Redis. Normal HTTP requests and Worker/D1 do not use these leases.
 
 ## Deployment tooling
 

@@ -1,3 +1,7 @@
+import {
+	type MaintenanceLease,
+	withMaintenanceLock,
+} from "../../../infrastructure/bun/maintenance-lock";
 import { type GeoIpLookup, loadGeoIpLookup } from "../../../infrastructure/bun/visits/geo-ip";
 import {
 	geoLitePath,
@@ -69,14 +73,25 @@ export async function locateVisits(ctx: Context) {
 		if (!(await ctx.confirm("Do you want to proceed?", false)))
 			throw new CommandError("Execution aborted");
 	}
+	const processed = await withMaintenanceLock(
+		ctx.env,
+		"visit:locate",
+		(lease) => locate(ctx, retry, all, lease),
+		() => {
+			ctx.print('Command "visit:locate" is already in progress. Skipping.');
+			throw new CommandError("", 2);
+		},
+	);
+	const success = block("OK", "Finished locating visits");
+	ctx.print(processed ? success : success.slice(1));
+}
+
+async function locate(ctx: Context, retry: boolean, all: boolean, lease?: MaintenanceLease) {
 	if ((await updateDatabase(ctx)) === 1)
 		throw new CommandError("It is not possible to locate visits without a GeoLite2 db file.");
+	if (!geolocationEnabled(ctx.env)) return false;
 	const database = Bun.file(geoLitePath(ctx.env));
 	let lookup: GeoIpLookup | undefined;
-	if (!geolocationEnabled(ctx.env)) {
-		ctx.print(block("OK", "Finished locating visits").slice(1));
-		return;
-	}
 	if (await database.exists()) {
 		try {
 			lookup = await loadGeoIpLookup(database);
@@ -84,6 +99,7 @@ export async function locateVisits(ctx: Context) {
 			throw new CommandError("It is not possible to locate visits with an invalid GeoLite2 db file.");
 		}
 	}
+	if (lease) await lease.verify();
 	let processed = false;
 	const modes = all
 		? (["all"] as const)
@@ -103,10 +119,11 @@ export async function locateVisits(ctx: Context) {
 					: result.isEmpty
 						? "Could not locate address"
 						: `Address located in "${result.countryName}"`;
+			const renewal = lease?.checkpoint();
+			if (renewal) await renewal;
 			if (await replaceVisitLocation(ctx.db, id, location, result))
 				ctx.print(`Processing IP ${ip ?? "?"} [${status}]`);
 		}
 	}
-	const success = block("OK", "Finished locating visits");
-	ctx.print(processed ? success : success.slice(1));
+	return processed;
 }

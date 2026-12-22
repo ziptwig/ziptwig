@@ -7,6 +7,7 @@ import { trackingExclusions } from "./src/domain/visits/address";
 import { hasManagedApiKeys, managedKeyLookup } from "./src/infrastructure/bun/database/api-keys";
 import { postgres } from "./src/infrastructure/bun/database/postgres";
 import { localBinding, openDatabase } from "./src/infrastructure/bun/database/sqlite";
+import { withMaintenanceLock } from "./src/infrastructure/bun/maintenance-lock";
 import { rabbitPublisher } from "./src/infrastructure/bun/rabbit";
 import { redisPublisher } from "./src/infrastructure/bun/redis";
 import { createBunTitleTransport } from "./src/infrastructure/bun/services/title-transport";
@@ -68,7 +69,7 @@ if (setup) {
 if (command === "migrate:pg") {
 	const db = postgres(DATABASE_URL ?? "", 1);
 	try {
-		await db.migrate();
+		await withMaintenanceLock(Bun.env, "db:schema", () => db.migrate());
 		console.info("PostgreSQL migrations applied.");
 	} finally {
 		await db.close();

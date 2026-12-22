@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { postgres } from "../../infrastructure/bun/database/postgres";
 import { schemaExists } from "../../infrastructure/bun/database/schema";
 import { localBinding, openDatabase } from "../../infrastructure/bun/database/sqlite";
+import { withMaintenanceLock } from "../../infrastructure/bun/maintenance-lock";
 import { complete } from "./completion";
 import { commandFor, InputError, parse, verbosity } from "./console/arguments";
 import { type Command, CommandError } from "./console/context";
@@ -56,39 +57,31 @@ export async function runConsole(argv: string[], url?: string) {
 		if (!url && !Bun.env.SQLITE_PATH && !existsSync(".local"))
 			await Bun.write(".local/.gitignore", "*\n");
 		const pg = url ? postgres(url, 1) : undefined;
-		const existed = !pg && existsSync(path) && Bun.file(path).size > 0;
-		const sqlite = pg ? undefined : openDatabase(path);
 		try {
 			if (schema) {
-				const existing =
-					name === "db:create" &&
-					(pg ? (await pg.store.first<{ present: boolean }>(schemaExists))?.present : existed);
-				if (existing) {
-					io.print(
-						block(
-							"OK",
-							'Database already exists. Run "db:migrate" command to make sure it is up to date.',
-						),
-					);
-					return 0;
-				}
-				io.print(name === "db:create" ? "Creating database tables..." : "Migrating database...");
-				await pg?.migrate();
-				io.print(
-					block(
-						"OK",
-						name === "db:create" ? "Database properly created!" : "Database properly migrated!",
-					),
-				);
+				const message = await withMaintenanceLock(Bun.env, "db:schema", async (lease) => {
+					const existed = !pg && existsSync(path) && Bun.file(path).size > 0;
+					const existing =
+						name === "db:create" &&
+						(pg ? (await pg.store.first<{ present: boolean }>(schemaExists))?.present : existed);
+					if (!pg) openDatabase(path).close();
+					if (existing)
+						return 'Database already exists. Run "db:migrate" command to make sure it is up to date.';
+					io.print(name === "db:create" ? "Creating database tables..." : "Migrating database...");
+					if (lease) await lease.verify();
+					await pg?.migrate();
+					return name === "db:create" ? "Database properly created!" : "Database properly migrated!";
+				});
+				io.print(block("OK", message));
 				return 0;
 			}
+			using sqlite = pg ? undefined : openDatabase(path);
 			const db = pg?.store ?? (sqlite && localBinding(sqlite));
 			if (!db || !action) throw new Error("No database connection.");
 			await action.run({ ...input, ...io, ...management(db), db, env: Bun.env });
 			return 0;
 		} finally {
 			io.finish();
-			sqlite?.close();
 			await pg?.close();
 		}
 	} catch (error) {
