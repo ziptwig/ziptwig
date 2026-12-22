@@ -1,0 +1,99 @@
+---
+description: Find, edit, and route short links with the ZipTwig API.
+---
+
+# Manage short links
+
+Start with the local server, `API_KEY`, `DEFAULT_ORIGIN`, and the `article` link tagged `docs` from [Getting started](/guide/getting-started). Use a disposable local instance for the write examples.
+
+## Find links by tag, domain and status {#find-links-by-tag-domain-and-status}
+
+```sh
+api="$DEFAULT_ORIGIN/rest/v3"
+curl --get "$api/short-urls" \
+  -H "X-Api-Key: $API_KEY" \
+  --data-urlencode 'tags[]=docs'
+```
+
+Look for `article` in `shortUrls.data`. Use `shortUrls.pagination.pagesCount` to decide whether to request another `page` (starting at 1). `--data-urlencode` keeps curl from interpreting the brackets in `tags[]`.
+
+Add a `--data-urlencode` argument for each filter. For example, `domain=DEFAULT` selects the default domain and `excludeTags[]=draft` hides drafts. Repeat `tags[]` or `excludeTags[]` for multiple tags. Each set defaults to `any`. Use `tagsMode=all` to require every included tag or `excludeTagsMode=all` to exclude only links with every excluded tag.
+
+Use `searchTerm` to search link text and tags, or `startDate` and `endDate` to filter by creation time. `excludeMaxVisitsReached=true` hides links that have reached their visit limit. `excludePastValidUntil=true` hides expired links. Neither filter hides links whose `validSince` is still in the future.
+
+## Edit a disposable link
+
+Use the same shell so `$api` still points to your local server. Create a test link with the short code `campaign` and turn off query forwarding:
+
+```sh
+curl "$api/short-urls" \
+  -H "X-Api-Key: $API_KEY" \
+  --json '{
+    "longUrl": "https://example.org/campaign",
+    "customSlug": "campaign",
+    "forwardQuery": false
+  }'
+```
+
+**Only edit the link you just created.** If the API returns `non-unique-slug`, another link on this domain already uses `campaign`. Set `customSlug` to a different short code and retry the creation request. Use the `shortCode` from the successful response in place of `campaign` in the paths below.
+
+```sh
+curl -X PATCH "$api/short-urls/campaign" \
+  -H "X-Api-Key: $API_KEY" \
+  --json '{"title":"Campaign landing page"}'
+```
+
+Check `title` in the response. `PATCH` leaves omitted fields unchanged. Supplying `tags` replaces the tag list.
+
+To limit a link, send `validSince`, `validUntil` and `maxVisits` at the top level. Read them back under `meta`. Use ISO 8601 timestamps with an explicit offset. Once the number of tracked visits reaches `maxVisits`, the link no longer redirects to its destination.
+
+## Route a campaign to another destination
+
+On the disposable link, send `?channel=email` to a separate destination. `PATCH` and `POST` to `redirect-rules` both **replace the entire list**. On a real link, read the current rules first and include any you want to keep. An empty array or an omitted `redirectRules` field clears them.
+
+```sh
+curl "$api/short-urls/campaign/redirect-rules" \
+  -H "X-Api-Key: $API_KEY" \
+  --json '{
+    "redirectRules": [{
+      "longUrl": "https://example.org/email",
+      "conditions": [{
+        "type": "query-param",
+        "matchKey": "channel",
+        "matchValue": "email"
+      }]
+    }]
+  }'
+```
+
+The response contains `defaultLongUrl` and `redirectRules`. ZipTwig assigns `priority` in array order, starting at 1. The first rule whose conditions all match wins. Compare the two paths without recording visits:
+
+```sh
+curl -I "$DEFAULT_ORIGIN/campaign?channel=email"
+curl -I "$DEFAULT_ORIGIN/campaign"
+```
+
+The first `Location` should be `https://example.org/email`, the second `https://example.org/campaign`. The rule reads `channel` even though `forwardQuery: false` keeps it out of the destination URL. Rules do not control access.
+
+## Use a custom domain
+
+When creating a link, set `domain` to a hostname such as `go.example.org`, not a URL. Each short code must be unique on its domain. For example, `go.example.org/article` and `news.example.org/article` can point to different destinations. Include `?domain=go.example.org` when you edit the first link or request its rules or visits. For a link on the default domain, omit the parameter. Use `domain=DEFAULT` only when filtering a list.
+
+`GET /rest/v3/domains` lists domains in `domains.data`. Adding a link on a custom domain does not set up DNS, TLS, or proxy routing. Set those up before sharing the returned `shortUrl`; see [Secure a deployment](/guide/security) and the [API reference](/api/).
+
+### Configure fallback redirects
+
+Set a fallback for requests to the base URL, a missing or inactive short link, or another unmatched page. The three fields are independent. If a domain has no value for one of them, ZipTwig uses the matching [global default](/deploy/configuration#short-codes-and-redirects), or returns `404` if no fallback is set.
+
+On the disposable instance, set the invalid-link fallback for the default host:
+
+```sh
+curl -X PATCH "$api/domains/redirects" \
+  -H "X-Api-Key: $API_KEY" \
+  --json '{"domain":"127.0.0.1:8787","invalidShortUrlRedirect":"https://example.org/help"}'
+curl -I "$DEFAULT_ORIGIN/not-a-real-code"
+```
+
+Use your deployment's actual hostname and non-default port in `domain`. The second request should show `Location: https://example.org/help` if the short code does not exist. Omitted fields keep their current values; send `null` to remove a domain override. The [CLI editor](/cli/domain#command-domain-redirects) can also set these redirects. To keep the default host unchanged, test on a separate hostname configured for your instance instead.
+
+Use `{DOMAIN}` for the visited host and `{ORIGINAL_PATH}` for the visited path in a fallback destination’s path or query. For example, `https://example.org/help?from={ORIGINAL_PATH}` includes the requested path as a URL-encoded query value. ZipTwig does not substitute placeholders in the destination hostname.

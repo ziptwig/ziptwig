@@ -1,0 +1,72 @@
+---
+description: Scope API keys, allow trusted origins, and configure a reverse proxy.
+---
+
+# Secure a deployment
+
+Short links and tracking pixels are public. Keep management credentials out of public pages and require HTTPS on deployed instances. Redirect rules and `robots.txt` are not access controls for the destination.
+
+## Use scoped API keys
+
+`API_KEY` is the environment administrator key. Use separate named keys in the `API_KEYS` runtime secret or [create database-managed keys](#manage-keys-in-the-database) where available. Send keys in the `X-Api-Key` header. Prefer `POST /rest/v3/short-urls` over single-step `GET /rest/v3/short-urls/shorten`, which requires the key in the query string and can expose it in logs.
+
+To try an author-scoped key on the disposable local instance from [Getting started](/guide/getting-started), configure a new writer. This example replaces `API_KEYS`; when adding a key to an existing deployment, preserve the other entries in its secret store.
+
+```sh
+export WRITER_KEY="$(openssl rand -hex 32)"
+export API_KEYS="$(printf '[{"name":"writer","key":"%s","authorOnly":true,"noOrphanVisits":true}]' "$WRITER_KEY")"
+```
+
+Restart the local server with this environment, keeping its original `API_KEY` and database. Then list links with the new key:
+
+```sh
+curl "$DEFAULT_ORIGIN/rest/v3/short-urls" -H "X-Api-Key: $WRITER_KEY"
+```
+
+`shortUrls.data` is empty until this writer creates links; it does not include `article` created by the administrator. Every entry needs a unique `name` and a unique `key` of at least 32 printable ASCII characters without spaces. Keep the name stable when rotating its secret: it identifies the author of stored links. Never assign a retired name to someone else.
+
+| Setting | What it restricts |
+| --- | --- |
+| `authorOnly: true` | Link access and linked reports to links created under this key's name. |
+| `domain: "go.example.org"` | Link access to one non-default domain. Creation is forced onto that domain. Pass `?domain=go.example.org` when addressing an individual link. |
+| `noOrphanVisits: true` | Orphan reports are empty and orphan deletion does nothing. Neither author nor domain scope excludes orphan traffic on its own. |
+
+Combine restrictions when appropriate. Author and domain scopes are not read-only roles: a key can edit or delete links it can access. These two scopes prohibit global tag rename and deletion. Any restriction, including `noOrphanVisits` on its own, prevents a key from obtaining the all-topic [Mercure credential](/guide/analytics#subscribe-to-live-updates-with-mercure). To revoke an environment key, set `enabled: false`; to limit its lifetime, set `expiresAt` to an ISO 8601 timestamp with a timezone. Restart or redeploy after updating secrets.
+
+## Manage keys in the database
+
+On SQLite or PostgreSQL, use the [local CLI](/cli/api-key) against the application's database. For example, on a disposable instance:
+
+```sh
+./ziptwig api-key:generate --name report-writer --author-only --no-orphan-visits
+```
+
+Save the displayed secret to your secret manager. The new key can create links and manage links it created; it is not read-only. Add `--domain-only go.example.org` to restrict a key to a custom domain and `--expiration-date` to set its expiry. `api-key:list` lists managed key metadata, not secrets or environment keys.
+
+Use `api-key:disable report-writer` to revoke the managed key. Renaming a managed key preserves ownership; deleting a key and creating a new one with the same name does not transfer ownership. For a D1 deployment, manage keys through environment bindings; the native CLI cannot open the Worker database.
+
+## Separate browser and outbound origins
+
+**Browser access.** Set `CORS_ALLOW_ORIGIN` to a comma-separated list of exact UI origins (scheme, hostname, and port if non-default, with no path). The default `*` is broad; `<origin>` reflects a web origin. Neither can be used with `CORS_ALLOW_CREDENTIALS=true`. CORS constrains browsers; it does not authenticate requests or block non-browser clients.
+
+For example, after configuring `CORS_ALLOW_ORIGIN=https://console.example.org` on the unmounted local server, check the preflight without sending a key:
+
+```sh
+curl -i -X OPTIONS "$DEFAULT_ORIGIN/rest/v3/short-urls" \
+  -H 'Origin: https://console.example.org' \
+  -H 'Access-Control-Request-Method: GET' \
+  -H 'Access-Control-Request-Headers: X-Api-Key'
+```
+
+Expect `204` and `Access-Control-Allow-Origin: https://console.example.org`. Repeat with an origin not on the list: the status can still be `204`, but there should be no `Access-Control-Allow-Origin` header.
+
+**Outbound title lookups.** Keep `AUTO_RESOLVE_TITLES=false` unless you need the server to fetch page titles. To opt in, set it to `true` and use `TITLE_ALLOWED_ORIGINS` for exact trusted public HTTP(S) origins, for example `https://docs.example.org,https://www.example.org`. Each redirect during the lookup must stay on the allowlist. If lookup fails, the link is still saved. Leave `TITLE_ALLOW_LOOPBACK` unset outside isolated native test instances. The title allowlist does not limit where short links may send visitors.
+
+## Put the server behind a reverse proxy
+
+1. **Set the public origin.** Set `DEFAULT_ORIGIN` to the canonical HTTPS origin without a path. If using a mount such as `/go`, set `BASE_PATH=/go` and forward the prefix unchanged. Health then lives at `/go/rest/health` and the API starts at `/go/rest/v3`.
+2. **Allowlist hostnames.** Route only configured short domains to ZipTwig, preserve the requested host and port, and provision DNS and TLS for each domain. Bind the native server to loopback or a private network and block direct public access to it.
+3. **Choose whose address to trust.** The native server uses the socket peer by default. Behind a proxy this is the proxy's address. If you need the visitor's address for IP rules, exclusions, or local GeoIP, enable `TRUST_CF_CONNECTING_IP=true` **only** when your trusted proxy always overwrites `CF-Connecting-IP` with a verified address and clients cannot reach the server directly. Never pass through a client-supplied header. On Workers, use Cloudflare's connecting address and location metadata.
+4. **Avoid stale redirects and sensitive logs.** Bypass shared caches for tracked redirects and pixels; caching can bypass visit recording, redirect rules, and visit limits. Avoid caching authenticated API responses. Keep API keys, subscriber tokens, and sensitive query strings out of proxy logs.
+
+Before routing production traffic, check health, create a disposable link, and confirm the redirect and its report on each supported hostname. See [Deployment](/deploy/) and [Visit reports and live updates](/guide/analytics).

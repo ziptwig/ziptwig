@@ -1,0 +1,70 @@
+---
+description: Authenticate to the ZipTwig HTTP API, choose an endpoint and interpret responses and errors.
+---
+
+# HTTP API reference
+
+[Start a local server](/guide/getting-started#start-a-local-server) to run the examples below, or use your own ZipTwig installation.
+
+## Base URL
+
+| Environment | Management API | Health check |
+| --- | --- | --- |
+| Local | `http://127.0.0.1:8787/rest/v3` | `/rest/health` |
+| Example with `BASE_PATH=/go` | `https://go.example.org/go/rest/v3` | `/go/rest/health` |
+
+Set `DEFAULT_ORIGIN` to the scheme and host, including the port if needed. Put any path prefix in `BASE_PATH`. In the examples, insert that prefix before `/rest`. Public short links include the prefix but **not** `/rest/v3`.
+
+`GET /rest/health` reports the ZipTwig release in `version` and the supported Shlink release in `shlinkVersion`. For example, ZipTwig `0.1.0` targets Shlink `5.2.1`. Neither value changes the `/rest/v3` path. The management operations also accept `/rest/v1` and `/rest/v2`. Health checks work at `/rest/health` and under all three version prefixes.
+
+## Authentication
+
+Send `X-Api-Key` on management requests. Use HTTPS outside loopback and keep credentials on the server. No key is required to follow links, load pixels or check health.
+
+```sh
+curl "$DEFAULT_ORIGIN/rest/v3/short-urls?itemsPerPage=10" \
+  -H "X-Api-Key: $API_KEY"
+```
+
+Look for `shortUrls.data` and `shortUrls.pagination`. For requests with a JSON body, use `Content-Type: application/json`. The [creation example](/guide/getting-started#create-a-short-link) sets it with `curl --json`. Prefer `POST /rest/v3/short-urls` to the single-step `GET` endpoint: the latter requires a query-string credential that can appear in logs.
+
+## Operations
+
+| Resource | What you can do |
+| --- | --- |
+| [Short links](/api/links) | Create, retrieve, search, update and delete links. |
+| [Redirect rules](/api/rules) | Read or replace the routing conditions on one link. |
+| [Tags](/api/tags) | List, rename or delete tags and compare tag statistics. |
+| [Visit reports](/api/visits) | Count, filter or delete visits, including orphan traffic. |
+| [Domains](/api/domains) | Inspect domains and configure fallback destinations. |
+| [Mercure](/api/mercure) | Obtain a live-update subscription credential. |
+| [Health](/api/health) | Check database readiness. |
+| [Redirects and pixels](/api/redirects) | Resolve short links or record pixel visits. |
+
+The table covers every operation in the pinned Shlink 5.2.1 OpenAPI document. The resource pages also describe ZipTwig’s aliases and its public `robots.txt` endpoint. Registered REST paths accept `OPTIONS` without a key and return `204` with `Allow`; an allowed browser origin can use this for CORS preflight. Preflight does not authorize the actual request. See [browser access settings](/deploy/configuration#access-and-browser-clients).
+
+GET routes also answer `HEAD` without a response body. Use HEAD to inspect a redirect without recording a visit, but do not use it to probe the single-step shortening endpoint: that endpoint can create a link.
+
+## Paths and filters
+
+Replace braced path parameters with URL-encoded values. For example, `GET /rest/v3/short-urls/article` returns the link with the short code `article`. For a custom-domain link, add `?domain=go.example.org`. Omit it for a default-domain link.
+
+Use `page=1` and an explicit `itemsPerPage` for paginated reports. Check `pagination.pagesCount` before fetching the next page. Send repeated array parameters separately, for example `tags[]=docs&tags[]=news`. Use `curl --get --data-urlencode` for filters with special characters.
+
+## Responses and errors
+
+`200` usually includes a response body. `204` has no body. A public redirect carries its destination in `Location`. When an error includes a problem document, inspect the HTTP status and `type` rather than matching message text. For example, creating `article` a second time on the same domain returns `400` with `Content-Type: application/problem+json`:
+
+```json
+{
+  "customSlug": "article",
+  "title": "Invalid custom slug",
+  "type": "https://ziptwig.dev/api/error/non-unique-slug",
+  "status": 400,
+  "detail": "Provided slug \"article\" is already in use."
+}
+```
+
+The [duplicate-slug problem](/api/error/non-unique-slug) explains how to retry. Use the [API problem type index](/api/error/) to look up any `type` emitted by ZipTwig and find a remedy, or see [Troubleshooting](/guide/troubleshooting#the-api-rejects-my-request) if you do not have a problem response.
+
+The resource pages start from the pinned Shlink 5.2.1 OpenAPI document and note where ZipTwig differs. They list operation-specific HTTP statuses, not every possible response. A request to an unknown REST route can return `404`, and an unexpected failure can return `500`. See [compatibility](/guide/compatibility) and [licenses](/licenses).

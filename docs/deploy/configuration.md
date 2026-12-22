@@ -1,0 +1,86 @@
+---
+description: Look up ZipTwig environment variables, their defaults, and which runtime reads them.
+---
+
+# Configuration
+
+Start with `API_KEY` and `DEFAULT_ORIGIN`. Choose [storage](/deploy/) before starting the server. Keep secrets out of source control, browser code and URLs.
+
+- **Standalone:** Export variables before starting `./ziptwig`. The binary does not read `.env`. Restart it after a change.
+- **Compose:** Supply the required variables to Compose. Put optional runtime settings in `.env.runtime`. Recreate the service to pick up changes. The [PostgreSQL override](/deploy/containers#docker-compose) has its own password secret.
+- **Hosted:** Set runtime variables and secrets on the target deployment. The [Worker uploader](/deploy/cloud#cloudflare-workers-and-d1) takes them from its environment and replaces bindings on upload. Keep deployment tokens separate.
+
+Use `true` or `false` for switches. Leave optional settings unset to use their defaults. An empty string can mean something different.
+
+## Server and database
+
+| Setting | What to set |
+| --- | --- |
+| `DEFAULT_ORIGIN` | Public origin with scheme, no path or trailing slash. Standalone defaults to `http://127.0.0.1:8787` (with the configured `PORT`). Set it explicitly on hosted runtimes; the Worker uploader requires HTTPS. |
+| `BASE_PATH` | Empty by default. `/go` mounts **all** routes under `/go`, including `/go/rest/health`. Keep the prefix at the proxy. |
+| `HOST`, `PORT` | Standalone listener: `127.0.0.1` and `8787`. The HTTP container listens on port `8080` internally. Changing the public origin does not change the listener. |
+| `SQLITE_PATH` | Standalone SQLite file, default `.local/ziptwig.sqlite` relative to the working directory. Use a persistent volume in containers. |
+| `DATABASE_URL` | Selects PostgreSQL. [Migrate first](/deploy/#postgresql-migrations). Required on Vercel and Lambda. Workers use the `DB` binding instead. |
+| `PG_POOL_SIZE` | Maximum PostgreSQL connections per instance: 8 standalone, 2 on Lambda or Vercel. |
+| `POSTGRES_PASSWORD_FILE` | Native executable only. Reads a password from a file and replaces the password in `DATABASE_URL` for the process. A nonempty URL and password file are required when using this setting. The supplied PostgreSQL Compose override sets it for you. |
+| `TIMEZONE` | `UTC`. Use an IANA name such as `Europe/Warsaw` for local date parsing and display. Send an explicit offset when clocks change. |
+
+## Access and browser clients
+
+| Setting | What it controls |
+| --- | --- |
+| `API_KEY`, `API_KEY_NAME` | Administrator secret (at least 32 printable ASCII characters without spaces) and optional author name. Generate a separate secret for each environment. A native instance can start with an existing [database-managed key](/guide/security#manage-keys-in-the-database) instead of environment credentials. The Worker uploader and supplied Compose files require `API_KEY`. |
+| `API_KEYS` | Optional JSON array of [named credentials and scopes](/guide/security#use-scoped-api-keys). Requires `API_KEY`. Preserve author names when rotating environment keys. |
+| `CORS_ALLOW_ORIGIN` | Defaults to `*`. Prefer a comma-separated list of exact browser origins, with no paths. |
+| `CORS_ALLOW_CREDENTIALS` | `false`. To allow credentials, list exact origins instead of using `*` or `<origin>`. |
+| `CORS_MAX_AGE` | Browser preflight cache lifetime in seconds. Default `3600`. |
+| `AUTO_RESOLVE_TITLES`, `TITLE_ALLOWED_ORIGINS` | Title fetching is off. To enable it, set the switch to `true` and [allow trusted destination origins](/guide/security#separate-browser-and-outbound-origins). |
+| `TITLE_ALLOW_LOOPBACK` | Unset by default. Local testing only: lets the standalone server fetch titles from loopback when the origin is also allowlisted. Not used by hosted runtimes or the management CLI. |
+
+## Short codes and redirects
+
+| Setting | Default and behavior |
+| --- | --- |
+| `DEFAULT_SHORT_CODES_LENGTH` | `5`. A create request can override it with `shortCodeLength` (minimum 4). |
+| `SHORT_URL_MODE` | `strict`. In `loose` mode, ZipTwig converts uppercase ASCII letters in new custom short codes to lowercase. |
+| `MULTI_SEGMENT_SLUGS_ENABLED` | `false`. By default, `docs/start` becomes `docs-start`. Enable this to retain the slash. |
+| `SHORT_URL_TRAILING_SLASH` | `false`. Enable to accept a trailing slash when resolving a short code. |
+| `DELETE_SHORT_URL_THRESHOLD` | `15`. Blocks deletion when a link has more than 15 visits. An explicitly empty value turns protection off. |
+| `REDIRECT_STATUS_CODE` | `302`. Also accepts `301`, `307` and `308`. A permanent redirect can remain cached after a destination changes. |
+| `REDIRECT_EXTRA_PATH_MODE` | `default` requires an exact match for the short code. If there is no exact match, `append` adds the extra path to the destination and `ignore` discards it. |
+| `REDIRECT_CACHE_VISIBILITY`, `REDIRECT_CACHE_LIFETIME` | For `301` and `308`, the defaults are `private` and 30 seconds. Visibility accepts `private` or `public`; the lifetime must be a positive number of seconds. Cached redirects can bypass rules, counts and visit limits. |
+| `DEFAULT_BASE_URL_REDIRECT` | Optional destination for requests to the site root. |
+| `DEFAULT_INVALID_SHORT_URL_REDIRECT` | Optional destination for an invalid short link. |
+| `DEFAULT_REGULAR_404_REDIRECT` | Optional destination for other missing pages. |
+| `ROBOTS_USER_AGENTS`, `ROBOTS_ALLOW_ALL_SHORT_URLS` | `*` and `false`. By default, `robots.txt` allows crawlers to follow links marked `crawlable`. Set a comma-separated list of user agents to target specific crawlers. This does not restrict access. |
+
+[Domain redirects](/api/domains#operation-setDomainRedirects) override the corresponding default for that hostname. They do not configure DNS or TLS.
+
+## Visit data and notifications
+
+- **Counting:** `DISABLE_TRACKING` defaults to `false` and `TRACK_ORPHAN_VISITS` to `true`. `DISABLE_TRACK_PARAM` and `DISABLE_TRACKING_FROM` are optional exclusions. See [what counts as a visit](/guide/analytics#control-what-you-collect).
+- **Privacy:** `DISABLE_REFERRER_TRACKING`, `DISABLE_UA_TRACKING` and `DISABLE_IP_TRACKING` default to `false`. They affect new records, not existing history. URLs can still contain personal data.
+- **Visit addresses:** With IP tracking enabled, `ANONYMIZE_REMOTE_ADDR=true` masks the last IPv4 octet except for `127.0.0.1` and drops native IPv6 addresses. Set it to `false` only if you intend to retain full IP addresses. `visit:locate` prints stored addresses while updating locations. Protect console logs and database backups.
+- **Location:** On a native server, point `GEOLITE_DB_PATH` at a read-only city MMDB and restart after replacing it. Workers use Cloudflare metadata. Keep `TRUST_CF_CONNECTING_IP` off unless a [trusted proxy](/guide/security#put-the-server-behind-a-reverse-proxy) overwrites the header and cannot be bypassed.
+- **Mercure:** Off until you set `MERCURE_PUBLIC_HUB_URL` and a separate `MERCURE_JWT_SECRET` of at least 32 characters. `MERCURE_INTERNAL_HUB_URL` is optional. `MERCURE_VERSION` defaults to `legacy`, `MERCURE_JWT_ISSUER` to `Shlink`. By default, `REAL_TIME_UPDATES_TOPICS` includes [all four event types](/guide/analytics#subscribe-to-live-updates-with-mercure).
+
+## Maintenance commands
+
+These settings are for the [native CLI](/cli/), not Worker/D1 bindings.
+
+| Setting | What to set |
+| --- | --- |
+| `GEOLITE_DB_PATH` | Read or replace this city MMDB with `visit:download-db` and `visit:locate`. The CLI defaults to `.local/GeoLite2-City.mmdb`; the HTTP server does not read that default path unless you explicitly set it. |
+| `GEOLITE_LICENSE_KEY` | MaxMind license for downloads when the file is absent or at least 30 days old. Inject it as a secret. The HTTP server does not download the database. |
+| `GEOLITE_DOWNLOAD_URL` | Optional trusted mirror serving a tar archive with one `GeoLite2-City.mmdb`. The CLI does not send the MaxMind license to a custom mirror. |
+| `MATOMO_ENABLED` | Set to `true` to enable `integration:matomo:send-visits`. This enables the command only; it does not send future visits automatically. |
+| `MATOMO_BASE_URL`, `MATOMO_SITE_ID`, `MATOMO_API_TOKEN` | Matomo endpoint (use HTTPS), target site ID and secret API token. The transfer can contain URLs, referrers, user agents, stored addresses and location data. |
+| `MATOMO_VISIT_TYPE_DIMENSION_ID`, `MATOMO_IS_ORPHAN_DIMENSION_ID`, `MATOMO_VISIT_DOMAIN_DIMENSION_ID` | Optional Matomo dimension IDs. Create the corresponding dimensions in Matomo first. |
+
+`env-var:read` reads the pinned Shlink environment namespace and may report Shlink defaults rather than the live ZipTwig settings above. Do not copy a Shlink `.env` verbatim. ZipTwig does not implement a general `_FILE` override for server settings. The native server reads `POSTGRES_PASSWORD_FILE` for PostgreSQL, and the Matomo CLI's compatible environment reader accepts `_FILE` for its settings.
+
+The optional [Shlink data transfer](/guide/migration) uses `short-url:import shlink --extended`, not runtime environment settings.
+
+## Deployment tooling
+
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` authenticate the [D1 and Worker uploader](/deploy/cloud#cloudflare-workers-and-d1); the token is not an application key. `D1_DATABASE_ID` selects the migrated database and `WORKER_NAME` selects the Worker to replace (`ziptwig` by default). For the supplied Compose stack, `ZIPTWIG_IMAGE` selects the image and `POSTGRES_PASSWORD` supplies the PostgreSQL override's secret. These settings are not application switches.

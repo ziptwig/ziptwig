@@ -1,0 +1,12 @@
+{
+	"compilerOptions": {
+		"target": "es2022",
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"types": ["bun", "vite/client"],
+		"strict": true,
+		"noEmit": true,
+		"skipLibCheck": true
+	},
+	"include": [".vitepress/*.ts", ".vitepress/theme/*.ts", "api/**/*.ts", "cli/*.ts"]
+}
