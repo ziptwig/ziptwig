@@ -42,3 +42,5 @@ Check exit status and the CSV header before reporting success. An empty report c
 Put `--geolite-db-path=/path/to/GeoLite2-City.mmdb` before `visit:download-db` or `visit:locate` to use the server's City database. Use a writable path for downloads. On server startup, `--skip-initial-geolite-download=true` moves the download to the background; location may be missing until a database loads.
 
 Use `--geolite-download-url` only with a public, credential-free mirror URL. Keep `GEOLITE_LICENSE_KEY` and any private or signed `GEOLITE_DOWNLOAD_URL` in the environment, not in arguments. Set `--trust-cf-connecting-ip=true` only if a trusted proxy overwrites `CF-Connecting-IP` and clients cannot reach the origin directly.
+
+On versions with GeoLite2 hot reload, replace the configured file atomically from the same directory. The server loads a valid replacement without restarting, keeps its old reader on reload failure, and does not change stored visits.

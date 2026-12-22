@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm, utimes } from "node:fs/promises";
+import { mkdtemp, rename, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -61,6 +61,31 @@ async function city(base: URL, key: string) {
 		.parse(await report.json());
 	return visits.data.find((item) => item.visitedUrl.endsWith(path))?.visitLocation.cityName;
 }
+
+test("adopts an atomic GeoLite replacement without restarting the HTTP server", async () => {
+	await installation(async (dir, env) => {
+		const path = join(dir, "city.mmdb");
+		await Bun.write(path, database);
+		await withServer(
+			dir,
+			{ ...env, GEOLITE_DB_PATH: path, GEOLITE_DOWNLOAD_URL: "", GEOLITE_LICENSE_KEY: "" },
+			async (base) => {
+				expect(await city(base, env.API_KEY)).toBe("Montréal");
+				// Use a same-length city in this synthetic MMDB to preserve its string offsets.
+				const replacement = Buffer.from(await database.arrayBuffer());
+				replacement.write("Vancouver", replacement.indexOf("Montréal"));
+				await Bun.write(`${path}.new`, replacement);
+				await rename(`${path}.new`, path);
+				const deadline = Date.now() + 3000;
+				while ((await city(base, env.API_KEY)) !== "Vancouver") {
+					if (Date.now() >= deadline) throw new Error("Still using the old GeoLite reader");
+					await Bun.sleep(75);
+				}
+			},
+			runtime,
+		);
+	});
+});
 
 test("downloads before the first visit, keeps the license off the mirror and reuses a fresh copy", async () => {
 	await installation(async (dir, env, requests) => {
