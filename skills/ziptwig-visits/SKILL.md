@@ -36,3 +36,9 @@ Check exit status and the CSV header before reporting success. An empty report c
 `short-url:visits-delete` removes all visits for one link, not the link itself. `visit:orphan-delete` removes **all** orphan visits in the database. Neither supports filtered deletion. Do not broaden a request for a subset. Confirm scope and backup before any deletion, then verify the result with the corresponding report.
 
 `visit:locate` changes stored locations. `integration:matomo:send-visits` sends records externally and overlapping runs can duplicate them. Neither is needed to read a report.
+
+## Configure native GeoLite2
+
+Put `--geolite-db-path=/path/to/GeoLite2-City.mmdb` before `visit:download-db` or `visit:locate` to use the server's City database. Use a writable path for downloads. On server startup, `--skip-initial-geolite-download=true` moves the download to the background; location may be missing until a database loads.
+
+Use `--geolite-download-url` only with a public, credential-free mirror URL. Keep `GEOLITE_LICENSE_KEY` and any private or signed `GEOLITE_DOWNLOAD_URL` in the environment, not in arguments. Set `--trust-cf-connecting-ip=true` only if a trusted proxy overwrites `CF-Connecting-IP` and clients cannot reach the origin directly.

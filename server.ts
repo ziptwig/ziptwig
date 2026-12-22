@@ -8,7 +8,7 @@ import { hasManagedApiKeys, managedKeyLookup } from "./src/infrastructure/bun/da
 import { postgres } from "./src/infrastructure/bun/database/postgres";
 import { localBinding, openDatabase } from "./src/infrastructure/bun/database/sqlite";
 import { createBunTitleTransport } from "./src/infrastructure/bun/services/title-transport";
-import { loadGeoIp } from "./src/infrastructure/bun/visits/geo-ip";
+import { serverGeoIp } from "./src/infrastructure/bun/visits/server-geo";
 import { deployment } from "./src/runtime/settings";
 
 const args = runtimeArgs(Bun.argv);
@@ -95,12 +95,7 @@ const trustConnectingIp = Bun.env.TRUST_CF_CONNECTING_IP === "true";
 const DISABLE_TRACKING_FROM = Bun.env.DISABLE_TRACKING_FROM
 	? trackingExclusions(Bun.env.DISABLE_TRACKING_FROM)
 	: undefined;
-const geoIp =
-	Bun.env.GEOLITE_DB_PATH &&
-	settings.DISABLE_IP_TRACKING !== "true" &&
-	settings.DISABLE_TRACKING !== "true"
-		? await loadGeoIp(Bun.env.GEOLITE_DB_PATH)
-		: undefined;
+const geoIp = await serverGeoIp(Bun.env);
 if (!DATABASE_URL && !SQLITE_PATH) await Bun.write(".local/.gitignore", "*\n");
 const DB = DATABASE_URL
 	? postgres(DATABASE_URL, Number(Bun.env.PG_POOL_SIZE || (hosted ? 2 : 8))).store

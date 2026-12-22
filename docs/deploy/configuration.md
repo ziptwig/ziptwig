@@ -61,18 +61,21 @@ Use `true` or `false` for switches. Leave optional settings unset to use their d
 - **Counting:** `DISABLE_TRACKING` defaults to `false` and `TRACK_ORPHAN_VISITS` to `true`. `DISABLE_TRACK_PARAM` and `DISABLE_TRACKING_FROM` are optional exclusions. See [what counts as a visit](/guide/analytics#control-what-you-collect).
 - **Privacy:** `DISABLE_REFERRER_TRACKING`, `DISABLE_UA_TRACKING` and `DISABLE_IP_TRACKING` default to `false`. They affect new records, not existing history. URLs can still contain personal data.
 - **Visit addresses:** With IP tracking enabled, `ANONYMIZE_REMOTE_ADDR=true` masks the last IPv4 octet except for `127.0.0.1` and drops native IPv6 addresses. Set it to `false` only if you intend to retain full IP addresses. `visit:locate` prints stored addresses while updating locations. Protect console logs and database backups.
-- **Location:** On a native server, point `GEOLITE_DB_PATH` at a read-only city MMDB and restart after replacing it. Workers use Cloudflare metadata. Keep `TRUST_CF_CONNECTING_IP` off unless a [trusted proxy](/guide/security#put-the-server-behind-a-reverse-proxy) overwrites the header and cannot be bypassed.
+- **Location:** Start the native server with `--geolite-db-path=/path/to/GeoLite2-City.mmdb` to use an existing City MMDB, and restart after replacing it. Workers use Cloudflare metadata. Use `--trust-cf-connecting-ip=true` only when a [trusted proxy](/guide/security#put-the-server-behind-a-reverse-proxy) overwrites the header and clients cannot bypass the proxy.
 - **Mercure:** Off until you set `MERCURE_PUBLIC_HUB_URL` and a separate `MERCURE_JWT_SECRET` of at least 32 characters. `MERCURE_INTERNAL_HUB_URL` is optional. `MERCURE_VERSION` defaults to `legacy`, `MERCURE_JWT_ISSUER` to `Shlink`. By default, `REAL_TIME_UPDATES_TOPICS` includes [all four event types](/guide/analytics#subscribe-to-live-updates-with-mercure).
 
 ## Maintenance commands
 
-These settings are for the [native CLI](/cli/), not Worker/D1 bindings.
+These settings apply to the [native CLI](/cli/) and Bun server, not Worker/D1 bindings.
+
+Pass GeoLite options directly after `./ziptwig`, before any command name. For Compose, use the corresponding environment variables.
 
 | Setting | What to set |
 | --- | --- |
-| `GEOLITE_DB_PATH` | Read or replace this city MMDB with `visit:download-db` and `visit:locate`. The CLI defaults to `.local/GeoLite2-City.mmdb`; the HTTP server does not read that default path unless you explicitly set it. |
-| `GEOLITE_LICENSE_KEY` | MaxMind license for downloads when the file is absent or at least 30 days old. Inject it as a secret. The HTTP server does not download the database. |
-| `GEOLITE_DOWNLOAD_URL` | Optional trusted mirror serving a tar archive with one `GeoLite2-City.mmdb`. The CLI does not send the MaxMind license to a custom mirror. |
+| `--geolite-db-path` (`GEOLITE_DB_PATH`) | City MMDB used by the server, `visit:download-db` and `visit:locate`. Use a writable path for downloads, such as `/var/lib/ziptwig/GeoLite2-City.mmdb` in Compose. The CLI and server downloads default to `.local/GeoLite2-City.mmdb`. For local lookups without download settings, set the path explicitly. |
+| `GEOLITE_LICENSE_KEY` | Keep the MaxMind license key in the private environment, never in arguments. When using GeoLite2 with a license key or mirror, the server downloads a missing database or refreshes one at least 30 days old at startup. A failed transfer leaves the previous file in place. Disabling tracking or IP tracking disables downloads. |
+| `--geolite-download-url` (`GEOLITE_DOWNLOAD_URL`) | Use a trusted mirror serving a tar archive with one `GeoLite2-City.mmdb`. Pass only a public, credential-free URL as a flag. Keep private or signed mirror URLs in the environment. ZipTwig never sends the MaxMind license to the mirror. |
+| `--skip-initial-geolite-download=true` (`SKIP_INITIAL_GEOLITE_DOWNLOAD=true`) | Start the server without waiting for the download. If no database is ready, visits may lack a location and geographic rules may not match until one loads. |
 | `MATOMO_ENABLED` | Set to `true` to enable `integration:matomo:send-visits`. This enables the command only; it does not send future visits automatically. |
 | `MATOMO_BASE_URL`, `MATOMO_SITE_ID`, `MATOMO_API_TOKEN` | Matomo endpoint (use HTTPS), target site ID and secret API token. The transfer can contain URLs, referrers, user agents, stored addresses and location data. |
 | `MATOMO_VISIT_TYPE_DIMENSION_ID`, `MATOMO_IS_ORPHAN_DIMENSION_ID`, `MATOMO_VISIT_DOMAIN_DIMENSION_ID` | Optional Matomo dimension IDs. Create the corresponding dimensions in Matomo first. |
