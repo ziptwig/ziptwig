@@ -26,7 +26,7 @@ For existing behavior, see the [Shlink API](specs/002-shlink-api/spec.md), [mana
 
 1. Create a conventional branch, for example `feat/custom-alias`. Use the [bundled generic commands](.specify/commands/) with your coding agent. They are Markdown instructions, not shell commands. Start with `speckit.specify` and describe the outcome, a failure case and what stays unchanged. Use `speckit.clarify` for open questions.
 2. Follow `speckit.plan` and `speckit.tasks`. Keep `spec.md`, `plan.md` and `tasks.md` in one numbered directory under `specs/`. Cite any superseded requirement by feature number and ID, for example `002-shlink-api FR-001`. See the [worked example](specs/001-spec-driven-development/).
-3. Run `speckit.analyze` before `speckit.implement`. Follow the [contract workflow](.agents/skills/ziptwig-contract/SKILL.md): capture the failing assertion, implement the smallest fix, then verify the affected callers. Mark only verified tasks complete.
+3. Run `speckit.analyze` before `speckit.implement`. Follow the [contract workflow](.agents/skills/internal/ziptwig/backend/ziptwig-contract/SKILL.md): capture the failing assertion, implement the smallest fix, then verify the affected callers. Mark only verified tasks complete.
 
 Without an agent, use the bundled scripts to create the directory and plan on your existing branch. Fill in the templates between commands. The active selection in `.specify/feature.json` is local. To resume an existing feature, set `SPECIFY_FEATURE_DIRECTORY` to its repository-relative path.
 
@@ -40,7 +40,9 @@ bash .specify/scripts/bash/setup-tasks.sh
 bun run spec:check
 ```
 
-`spec:check` checks the prerequisites for every feature without switching your selection. It doesn't judge the design or verify task completion. Keep domain rules and use cases independent of HTTP frameworks, database drivers and host bindings. Write project code and tests in strict TypeScript. Follow the [runtime guidance](.agents/skills/ziptwig-runtime/SKILL.md) for storage, CI and packaging.
+`spec:check` checks the prerequisites for every feature without switching your selection. It doesn't judge the design or verify task completion. Keep domain rules and use cases independent of HTTP frameworks, database drivers and host bindings. Write project code and tests in strict TypeScript. Follow the [runtime guidance](.agents/skills/internal/ziptwig/backend/ziptwig-runtime/SKILL.md) for storage, CI and packaging.
+
+Keep public CLI skills in `skills/` and contributor skills in `.agents/skills/internal/ziptwig/<area>/<name>/`. The [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/creating-skills.md#skill-discovery) scans three directory levels under `.agents/skills/` by default. Run `npx skills add . --list` from the repository root to check that only public skills appear.
 
 ## Open a pull request
 

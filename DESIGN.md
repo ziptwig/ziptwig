@@ -131,7 +131,7 @@ Use [VitePress configuration](docs/.vitepress/config.ts) for navigation and the 
 
 | Local skill | Pinned upstream | Files to retain |
 | --- | --- | --- |
-| [Frontend design](.agents/skills/frontend-design/SKILL.md) | [Anthropic Skills](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design) | `SKILL.md`, `LICENSE.txt` |
-| [Web design guidelines](.agents/skills/web-design-guidelines/SKILL.md) | [Vercel Agent Skills](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/web-design-guidelines) | `SKILL.md`, `references/command.md`, [guidelines license](https://github.com/vercel-labs/web-interface-guidelines/blob/434b7f91364665f2f733b310ec54809bf8f37937/LICENSE) |
+| [Frontend design](.agents/skills/internal/ziptwig/website/frontend-design/SKILL.md) | [Anthropic Skills](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design) | `SKILL.md`, `LICENSE.txt` |
+| [Web design guidelines](.agents/skills/internal/ziptwig/website/web-design-guidelines/SKILL.md) | [Vercel Agent Skills](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/web-design-guidelines) | `SKILL.md`, `references/command.md`, [guidelines license](https://github.com/vercel-labs/web-interface-guidelines/blob/434b7f91364665f2f733b310ec54809bf8f37937/LICENSE) |
 
 For an update, review the upstream changes and license at a new commit. Replace the listed files together as regular files, check the bundled rules against the checksum in Vercel’s skill and update the links above. Recheck the UI before adopting new guidance. Don't add global hooks or symlinks.

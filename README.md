@@ -88,6 +88,18 @@ docker exec ziptwig /usr/local/bin/ziptwig short-url:resolve article
 
 Use `list` to discover commands and `help short-url:create` to inspect options. Stop the example with `kill "$ziptwig_pid"` or `docker stop ziptwig`, respectively.
 
+### Use the CLI with an AI agent
+
+From the project where you use your agent, install the [ZipTwig CLI skills](skills/) with [Skills CLI](https://github.com/vercel-labs/skills):
+
+```sh
+bunx skills add ziptwig/ziptwig
+```
+
+Choose `ziptwig-cli` for links, tags and redirects, `ziptwig-visits` for reports, `ziptwig-keys` for managed API keys, or `ziptwig-import` for migrations from other shorteners. To install just one skill for one agent, append `--skill ziptwig-cli --agent codex` or substitute your agent's name.
+
+The skills install instructions, not the executable or credentials. Only grant database access to a trusted agent. For scoped access or Cloudflare D1, use the [HTTP API](docs/api/index.md) instead.
+
 ### Connect a Shlink client
 
 ZipTwig targets [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1). The comparison suite exercises all 26 operations in the [pinned OpenAPI document](contract/open-api-spec.json). Read the [compatibility notes](docs/guide/compatibility.md) before switching clients. Input validation, defaults and some edge cases differ.

@@ -26,6 +26,16 @@ For interactive commands, use `docker exec -it`. From a source build, replace `.
 
 The reference pages are generated from the [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1) command catalog pinned by ZipTwig. The installed binary's `help` is the reference for that build's command syntax. `list --format=json` includes maintenance and internal commands that the normal listing hides.
 
+## Use an AI agent
+
+Install [ZipTwig CLI skills](https://github.com/ziptwig/ziptwig/tree/main/skills) from the project where the agent works. For example, to give Codex instructions for short links, tags and redirects:
+
+```sh
+bunx skills add ziptwig/ziptwig --skill ziptwig-cli --agent codex
+```
+
+Use `ziptwig-visits` for reports, `ziptwig-keys` for managed credentials or `ziptwig-import` for migrations. The skills supply instructions, not a binary or credentials. Verify the target database before granting shell access. For scoped access or D1, use the [HTTP API](/api/) instead.
+
 ## Choose the database first
 
 The CLI opens **ZipTwig's own database directly**. It does not connect through the HTTP API, and it does not use HTTP key scopes. Give shell and database access only to trusted operators. Never point it at a Shlink database; use the [migration guide](/guide/migration) instead.
