@@ -7,7 +7,10 @@ import { trackingExclusions } from "./src/domain/visits/address";
 import { hasManagedApiKeys, managedKeyLookup } from "./src/infrastructure/bun/database/api-keys";
 import { postgres } from "./src/infrastructure/bun/database/postgres";
 import { localBinding, openDatabase } from "./src/infrastructure/bun/database/sqlite";
+import { rabbitPublisher } from "./src/infrastructure/bun/rabbit";
+import { redisPublisher } from "./src/infrastructure/bun/redis";
 import { createBunTitleTransport } from "./src/infrastructure/bun/services/title-transport";
+import { liveMatomo } from "./src/infrastructure/bun/visits/live";
 import { serverGeoIp } from "./src/infrastructure/bun/visits/server-geo";
 import { deployment } from "./src/runtime/settings";
 
@@ -102,6 +105,8 @@ const DB = DATABASE_URL
 	: localBinding(openDatabase(SQLITE_PATH || ".local/ziptwig.sqlite"));
 if (!API_KEY && !(await hasManagedApiKeys(DB))) validateCredentials(API_KEY);
 const env = {
+	brokers: [redisPublisher(Bun.env), rabbitPublisher(Bun.env)].filter((send) => send !== undefined),
+	trackPage: liveMatomo(Bun.env),
 	...settings,
 	API_KEY,
 	API_KEYS,

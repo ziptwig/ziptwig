@@ -54,10 +54,9 @@ export async function mercureInfo({ env, scope }: Context) {
 	});
 }
 
-async function send(env: Env, topics: string[], payload: unknown) {
+async function send(env: Env, topics: string[], data: string) {
 	const endpoint = hub(env.MERCURE_INTERNAL_HUB_URL || env.MERCURE_PUBLIC_HUB_URL);
 	const jwt = await token(env, "publish", new Date(Date.now() + 600_000), endpoint);
-	const data = JSON.stringify(payload);
 	await Promise.all(
 		topics.map(async (name) => {
 			const response = await fetch(endpoint, {
@@ -76,8 +75,17 @@ async function send(env: Env, topics: string[], payload: unknown) {
 export function publish(c: Context, topics: string[], payload: unknown) {
 	const enabled = enabledTopics(c.env.REAL_TIME_UPDATES_TOPICS, topics);
 	if (!enabled.length) return;
-	const notification = send(c.env, enabled, payload).catch(() =>
-		console.error("Mercure publication failed"),
-	);
-	c.execution?.waitUntil(notification);
+	const data = JSON.stringify(payload);
+	if (c.env.MERCURE_PUBLIC_HUB_URL) {
+		const task = send(c.env, enabled, data).catch(() => console.error("Mercure publication failed"));
+		c.execution?.waitUntil(task);
+	}
+	if (!c.env.brokers?.length) return;
+	for (const name of enabled) {
+		const topic = `https://shlink.io/${name}`;
+		for (const broker of c.env.brokers) {
+			const task = broker(topic, data).catch(() => console.error("Broker publication failed"));
+			c.execution?.waitUntil(task);
+		}
+	}
 }

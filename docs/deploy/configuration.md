@@ -64,7 +64,18 @@ Use `true` or `false` for switches. Leave optional settings unset to use their d
 - **Location:** Start the native server with `--geolite-db-path=/path/to/GeoLite2-City.mmdb` to use an existing City MMDB. Replace it atomically in the same directory. The server checks for changes every second and keeps its previous reader if the new file cannot be loaded. Workers use Cloudflare metadata. Use `--trust-cf-connecting-ip=true` only when a [trusted proxy](/guide/security#put-the-server-behind-a-reverse-proxy) overwrites the header and clients cannot bypass the proxy.
 - **Strategy order on Bun:** Use `--geolocation-strategies=cloudflare,geolite2` to try trusted headers first, or `--geolocation-strategies=geolite2,cloudflare` to prefer the local database. A provider that is unavailable or returns no result falls through to the next one. ZipTwig uses the first result and never combines fields from different sources. The default is `geolite2`, which needs a configured file, mirror or license. In Compose, use `GEOLOCATION_STRATEGIES` for the same comma-separated list.
 - **Cloudflare on Bun:** Use `--geolocation-strategies=cloudflare` for visitor location headers alone. Any list containing `cloudflare` requires `--trust-cf-connecting-ip=true` (`TRUST_CF_CONNECTING_IP=true` in Compose) to use those headers. Enable it only behind a [trusted Cloudflare proxy](/guide/security#put-the-server-behind-a-reverse-proxy). A missing or malformed `CF-IPCountry` makes Cloudflare location unavailable. `XX` and `T1` leave the country blank but retain other fields.
-- **Mercure:** Off until you set `MERCURE_PUBLIC_HUB_URL` and a separate `MERCURE_JWT_SECRET` of at least 32 characters. `MERCURE_INTERNAL_HUB_URL` is optional. `MERCURE_VERSION` defaults to `legacy`, `MERCURE_JWT_ISSUER` to `Shlink`. By default, `REAL_TIME_UPDATES_TOPICS` includes [all four event types](/guide/analytics#subscribe-to-live-updates-with-mercure).
+- **Mercure:** Use `--mercure-public-hub-url` and a separate `MERCURE_JWT_SECRET` of at least 32 characters. `--mercure-internal-hub-url` is optional. `--mercure-version` defaults to `legacy`, and `--mercure-jwt-issuer` to `Shlink`. By default, `--real-time-updates-topics` includes [all four event types](/guide/analytics#subscribe-to-live-updates-with-mercure); pass a comma-separated list to publish only selected types.
+
+## Live brokers
+
+Redis and RabbitMQ delivery are available on a persistent Bun server, not a Worker. In Compose, use the matching uppercase, underscore-separated names in `.env.runtime`. Keep credentials out of version control and command-line arguments.
+
+```sh
+./ziptwig --redis-pub-sub-enabled=true --redis-servers=rediss://redis.example.com:6379
+```
+
+- **Redis or Valkey:** Use a single standalone URL. Cluster and Sentinel discovery are not supported. Prefer `rediss://` for network connections. If Redis requires authentication, omit `--redis-servers` and inject `REDIS_SERVERS` privately with credentials in the URL (percent-encode reserved characters). This publisher does not read separate username or password settings.
+- **RabbitMQ:** Use `--rabbitmq-enabled=true --rabbitmq-host=rabbit.example.com --rabbitmq-use-ssl=true --rabbitmq-port=5671` for a TLS listener on port 5671. The default port is 5672 and `--rabbitmq-vhost` defaults to `/`. Inject `RABBITMQ_USER` and `RABBITMQ_PASSWORD` privately. Grant configure, write and read access for the [event topics](/guide/analytics#publish-to-redis-or-rabbitmq).
 
 ## Maintenance commands
 
@@ -78,9 +89,17 @@ Pass GeoLite options directly after `./ziptwig`, before any command name. For Co
 | `GEOLITE_LICENSE_KEY` | Keep the MaxMind license key in the private environment, never in arguments. When using GeoLite2 with a license key or mirror, the server downloads a missing database or refreshes one at least 30 days old at startup. A failed transfer leaves the previous file in place. Disabling tracking or IP tracking disables downloads. |
 | `--geolite-download-url` (`GEOLITE_DOWNLOAD_URL`) | Use a trusted mirror serving a tar archive with one `GeoLite2-City.mmdb`. Pass only a public, credential-free URL as a flag. Keep private or signed mirror URLs in the environment. ZipTwig never sends the MaxMind license to the mirror. |
 | `--skip-initial-geolite-download=true` (`SKIP_INITIAL_GEOLITE_DOWNLOAD=true`) | Start the server without waiting for the download. If no database is ready, visits may lack a location and geographic rules may not match until one loads. |
-| `MATOMO_ENABLED` | Set to `true` to enable `integration:matomo:send-visits`. This enables the command only; it does not send future visits automatically. |
-| `MATOMO_BASE_URL`, `MATOMO_SITE_ID`, `MATOMO_API_TOKEN` | Matomo endpoint (use HTTPS), target site ID and secret API token. The transfer can contain URLs, referrers, user agents, stored addresses and location data. |
-| `MATOMO_VISIT_TYPE_DIMENSION_ID`, `MATOMO_IS_ORPHAN_DIMENSION_ID`, `MATOMO_VISIT_DOMAIN_DIMENSION_ID` | Optional Matomo dimension IDs. Create the corresponding dimensions in Matomo first. |
+| `--matomo-enabled` | Set to `true` to enable `integration:matomo:send-visits`. This alone does not export future visits. |
+| `--matomo-live-enabled` | Set both Matomo switches to `true` on the Bun server to forward new recorded visits, including tracked orphans. Unlike Shlink, ZipTwig uses the address after applying tracking and anonymization settings. Set `--matomo-live-enabled=false` to stop live exports without disabling history transfer. |
+| `--matomo-base-url`, `--matomo-site-id`, `MATOMO_API_TOKEN` | Matomo endpoint (use HTTPS), target site ID and secret API token. Inject the token privately. The transfer can contain URLs, referrers, user agents, stored addresses and location data. |
+| `--matomo-visit-type-dimension-id`, `--matomo-is-orphan-dimension-id`, `--matomo-visit-domain-dimension-id` | Optional Matomo dimension IDs. Create the corresponding dimensions in Matomo first. |
+
+To enable live delivery, inject `MATOMO_API_TOKEN` before starting the server:
+
+```sh
+./ziptwig --matomo-enabled=true --matomo-live-enabled=true \
+  --matomo-base-url=https://analytics.example.com/ --matomo-site-id=7
+```
 
 `env-var:read` reads the pinned Shlink environment namespace and may report Shlink defaults rather than the live ZipTwig settings above. Do not copy a Shlink `.env` verbatim. ZipTwig does not implement a general `_FILE` override for server settings. The native server reads `POSTGRES_PASSWORD_FILE` for PostgreSQL, and the Matomo CLI's compatible environment reader accepts `_FILE` for its settings.
 

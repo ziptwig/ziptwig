@@ -1,17 +1,4 @@
-interface PageView {
-	url: string;
-	title: string;
-	date: string;
-	referrer: string;
-	userAgent: string;
-	remoteAddr: string | null;
-	visitType: string;
-	isOrphan: boolean;
-	domain: string;
-	location: unknown;
-}
-
-export type MatomoTracker = (visit: PageView) => Promise<void>;
+import type { MatomoTracker } from "../../services/matomo";
 
 function trackingUrl(raw: string | undefined) {
 	if (!raw) throw new Error("Missing Matomo base URL");
@@ -79,7 +66,7 @@ export async function matomoTracker(
 	const type = dimension(typeId);
 	const orphan = dimension(orphanId);
 	const domain = dimension(domainId);
-	return async (visit: PageView) => {
+	return async (visit) => {
 		const id = crypto.randomUUID().replaceAll("-", "");
 		const body = new URLSearchParams(fixedParams);
 		body.append("idsite", trackerInteger(siteId));

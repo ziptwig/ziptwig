@@ -5,6 +5,7 @@
     "": {
       "name": "ziptwig",
       "dependencies": {
+        "@cloudamqp/amqp-client": "4.1.2",
         "bowser": "2.15.1",
         "cli-table3": "0.6.5",
         "commander": "15.1.0",
@@ -104,6 +105,8 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.11", "", { "os": "win32", "cpu": "arm64" }, "sha512-Ihg71B52msrK8ioEQFGtnlRl5h0UFqaJCyJ/sbfzm2WgKVyg9oLQjHvDkKIhy+2okRWhwpWxwi485PbhO5wh0g=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.11", "", { "os": "win32", "cpu": "x64" }, "sha512-437Nx3EftvyX0c6HwOPmtehmgjLR5sROsNEilp7sb+6rUmYPTjItsC6AG+Cuhp/xbgi0deMQ9+lyo1CKvxwHJQ=="],
+
+    "@cloudamqp/amqp-client": ["@cloudamqp/amqp-client@4.1.2", "", {}, "sha512-wQqCKYurF/QDr90iS3Li+/SJ45gWUPzMIIgikZ3/NVlcb+RsXd3UmV7mS+I4aCqWPi7N+NOQWkBJeDeA7djnZA=="],
 
     "@cloudflare/workerd-darwin-64": ["@cloudflare/workerd-darwin-64@1.20261217.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-k1IwYOb1yEq/a8fxjs/Gm/VZj+4Qu15JPRN+XOcBOIgWCXQOaIcBdKtp6NMg2juIRKes0cgTwOd/MDVh+ArVhA=="],
 

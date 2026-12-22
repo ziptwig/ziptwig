@@ -12,6 +12,20 @@ const settings: Record<string, string> = {
 	DISABLE_TRACKING_FROM: "",
 	SKIP_INITIAL_GEOLITE_DOWNLOAD: "false",
 	GEOLOCATION_STRATEGIES: "",
+	REDIS_PUB_SUB_ENABLED: "false",
+	REDIS_SERVERS: "",
+	RABBITMQ_ENABLED: "false",
+	RABBITMQ_HOST: "",
+	RABBITMQ_PORT: "5672",
+	RABBITMQ_VHOST: "",
+	RABBITMQ_USE_SSL: "false",
+	MATOMO_ENABLED: "false",
+	MATOMO_LIVE_ENABLED: "false",
+	MATOMO_BASE_URL: "",
+	MATOMO_SITE_ID: "",
+	MATOMO_VISIT_TYPE_DIMENSION_ID: "",
+	MATOMO_IS_ORPHAN_DIMENSION_ID: "",
+	MATOMO_VISIT_DOMAIN_DIMENSION_ID: "",
 	GEOLITE_DB_PATH: "",
 	GEOLITE_DOWNLOAD_URL: "",
 	TRUST_CF_CONNECTING_IP: "false",
@@ -54,6 +68,7 @@ export function runtimeArgs(argv: string[]) {
 		)
 			invalid();
 		if (key.endsWith("_URL") && /:\/\/[^/]*@/.test(value)) invalid();
+		if (key === "REDIS_SERVERS" && /[@?#]/.test(value)) invalid();
 		Bun.env[key] = value;
 		if (key === "SQLITE_PATH") {
 			// An explicit local target must not silently open an inherited network DB.

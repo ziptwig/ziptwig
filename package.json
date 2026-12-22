@@ -38,6 +38,7 @@
 		"test:e2e:external": "bun run build && ZIPTWIG_EXTERNAL=1 bun --no-env-file test ./test/e2e/reference.test.ts"
 	},
 	"dependencies": {
+		"@cloudamqp/amqp-client": "4.1.2",
 		"bowser": "2.15.1",
 		"cli-table3": "0.6.5",
 		"commander": "15.1.0",

@@ -1,11 +1,11 @@
 ---
 name: ziptwig-visits
-description: Use the ZipTwig CLI to inspect or export visits by link, tag, domain or orphan type, investigate counts, or assess visit retention and deletion.
+description: Use ZipTwig to report on visits by link, tag, domain or orphan type, investigate counts and retention, or configure and troubleshoot live visit delivery.
 ---
 
 # Report on ZipTwig visits
 
-Use the server’s executable. Before the command, pass the same `--config` file or an existing absolute `--sqlite-path`. For PostgreSQL verify the private `DATABASE_URL`. A different working directory can create an empty `.local/ziptwig.sqlite`. Match `--default-origin` and `--timezone`. The CLI has administrator access. For D1 or scoped access, use the HTTP reporting API instead.
+Use the server's executable and database configuration. The CLI has administrator access, not API key scopes. Verify the private `DATABASE_URL` for PostgreSQL or the existing `--sqlite-path` for SQLite before reading data. A different working directory can create an empty `.local/ziptwig.sqlite`. Match `--default-origin` and `--timezone`. Put runtime flags or `--config /private/ziptwig.json` before the command; put report options after it. For D1 or scoped access, use the HTTP reporting API instead.
 
 ## Choose the narrowest report
 
@@ -20,6 +20,14 @@ Run `./ziptwig help short-url:visits` or substitute the relevant command. The fo
 | Unmatched requests | `visit:orphan` with optional `--domain DEFAULT` or a custom hostname and `--type invalid_short_url`, `base_url` or `regular_404` |
 
 Use `--start-date` and `--end-date` with explicit UTC offsets. CLI reports include potential bots. `--format=paginated` prints all pages, not just the first. For counts, aggregate locally with a CSV parser, not a line count. Do not fetch a short URL with `GET` to verify a count; that can record another visit.
+
+## Configure or diagnose live delivery
+
+On the persistent Bun server, choose only the destinations needed. For Redis or Valkey, use `--redis-pub-sub-enabled=true --redis-servers=rediss://redis.example.com:6379` with a single standalone endpoint. For authentication, omit `--redis-servers` and inject the URL with embedded credentials through private `REDIS_SERVERS`; separate Redis username and password settings do not apply. This version does not discover Cluster or Sentinel. For RabbitMQ, use `--rabbitmq-enabled=true` with `--rabbitmq-host` and the correct port, vhost and TLS settings; inject `RABBITMQ_USER` and `RABBITMQ_PASSWORD` privately.
+
+Subscribe to the full Shlink topic URL, for example `https://shlink.io/new-visit`, as a Redis channel or RabbitMQ queue. Check `--real-time-updates-topics` and tracking exclusions if events are missing. Reused links and skipped visits do not emit new events. Use authorized disposable data to generate an event; otherwise reconcile counts with reports. Delivery is best effort, and payloads can contain private URLs, referrers and locations.
+
+Enable `--matomo-enabled=true` by itself for historical transfer only. For new recorded visits, also explicitly opt in with `--matomo-live-enabled=true`, a trusted `--matomo-base-url`, `--matomo-site-id` and a private `MATOMO_API_TOKEN`. Review the destination and privacy settings first, and avoid sending the same visits again in a history export.
 
 ## Protect exports
 

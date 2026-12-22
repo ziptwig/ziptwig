@@ -89,7 +89,7 @@ async function create(c: Context, { command, tags }: ReturnType<typeof creation>
 			{ customSlug: code, ...(domain && { domain }) },
 		);
 	}
-	if (result.kind === "created" && c.env.MERCURE_PUBLIC_HUB_URL) {
+	if (result.kind === "created" && (c.env.MERCURE_PUBLIC_HUB_URL || c.env.brokers?.length)) {
 		publish(c, ["new-short-url"], {
 			shortUrl: serialize(c, result.link, tags),
 		});

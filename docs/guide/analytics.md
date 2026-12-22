@@ -81,11 +81,23 @@ On a native deployment, [`visit:download-db`](/cli/visit#command-visit-download-
 
 Use the same GeoLite2 file as the server by putting `--geolite-db-path=/path/to/GeoLite2-City.mmdb` before `visit:download-db` or `visit:locate`.
 
-[`integration:matomo:send-visits`](/cli/integration#command-integration-matomo-send-visits) sends stored visits from a selected date range. ZipTwig does not send new visits to Matomo automatically. Review the [configuration](/deploy/configuration#maintenance-commands), data privacy and date range first: the command does not check whether a visit has already been sent.
+[`integration:matomo:send-visits`](/cli/integration#command-integration-matomo-send-visits) sends stored visits from a selected date range. To send new visits from the Bun server, opt in separately with [both Matomo switches](/deploy/configuration#maintenance-commands). Avoid overlapping date ranges and visits already forwarded live: the command does not check whether a visit has already been sent.
+
+## Publish to Redis or RabbitMQ
+
+A persistent Bun server can publish [Shlink updates](https://getshlink.org/documentation/advanced/real-time-updates/) to Redis or RabbitMQ alongside Mercure. [Configure each destination](/deploy/configuration#live-brokers) separately. All use the same JSON and `--real-time-updates-topics` filter (`REAL_TIME_UPDATES_TOPICS` in the environment).
+
+Subscribe to the Redis channel or consume the durable RabbitMQ queue named after the full topic URL:
+
+- `https://shlink.io/new-short-url`: a new link, not an existing link returned again.
+- `https://shlink.io/new-visit` and `https://shlink.io/new-visit/{shortCode}`: a recorded link visit.
+- `https://shlink.io/new-orphan-visit`: a recorded orphan visit.
+
+Restrict broker access. Events can include destinations, visited URLs, referrers and location data across all domains. RabbitMQ creates a durable direct exchange and queue per topic, including each visited code when per-link updates are enabled. Plan queue retention accordingly. Delivery is best effort, not a transaction with the database.
 
 ## Subscribe to live updates with Mercure
 
-On a deployment with a dedicated Mercure hub, configure `MERCURE_PUBLIC_HUB_URL` as its HTTPS base **without** `/.well-known/mercure`. Set a separate strong `MERCURE_JWT_SECRET` shared with that hub, and match `MERCURE_VERSION` (`legacy` or `stable`) to the hub. An optional `MERCURE_INTERNAL_HUB_URL` changes where ZipTwig publishes, not where clients subscribe.
+Set the [Mercure public hub URL](/deploy/configuration#visit-data-and-notifications) to its HTTPS base **without** `/.well-known/mercure`. Set a separate strong `MERCURE_JWT_SECRET` shared with that hub, and match the configured version (`legacy` or `stable`) to the hub. An optional internal hub URL changes where ZipTwig publishes, not where clients subscribe.
 
 Use an unrestricted key on a trusted instance. `GET /rest/v3/mercure-info` returns `mercureHubUrl`, `token`, `version` and `jwtExpiration`. Send the token to the hub in an `Authorization` header, never in the URL. Refresh it before `jwtExpiration`.
 

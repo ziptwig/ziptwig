@@ -1,14 +1,11 @@
 import { responseDate } from "../../../domain/shared/dates";
-import { type MatomoTracker, matomoTracker } from "../../../infrastructure/bun/visits/matomo";
+import { matomoTracker } from "../../../infrastructure/bun/visits/matomo";
 import { historicalVisits } from "../../../infrastructure/database/visits/maintenance";
+import { type MatomoTracker, trackerDate } from "../../../infrastructure/services/matomo";
 import { CommandError, type Context } from "../console/context";
 import { block, color, exception } from "../console/terminal";
 import { load } from "../environment";
 import { consoleDate } from "../links/input";
-
-function trackerDate(isoDate: string) {
-	return `${isoDate.slice(0, 10)} ${isoDate.slice(11, 19)}`;
-}
 
 export async function sendVisitsToMatomo(ctx: Context) {
 	const enabled = await load("MATOMO_ENABLED");

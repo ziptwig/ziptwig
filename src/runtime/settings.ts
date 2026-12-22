@@ -1,6 +1,7 @@
 import type { Credential, Principal } from "../domain/identity/access";
 import { basePath, validateDeployment } from "../domain/shared/deployment";
 import type { Database } from "../infrastructure/database/connection";
+import type { MatomoTracker } from "../infrastructure/services/matomo";
 import type { TitleTransport } from "../infrastructure/services/title";
 
 export const defaults = {
@@ -65,4 +66,6 @@ export type Env = typeof defaults & {
 	DISABLE_TRACKING_FROM?: string | string[];
 	MERCURE_JWT_SECRET?: string;
 	fetchTitle?: TitleTransport;
+	brokers?: ((topic: string, data: string) => Promise<void>)[];
+	trackPage?: MatomoTracker;
 };

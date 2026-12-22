@@ -218,7 +218,12 @@ export default {
 			if (path !== env.BASE_PATH && !path.startsWith(`${env.BASE_PATH}/`))
 				return new Response(null, { status: 404 });
 		}
-		const response = await app.fetch(request, env.MERCURE_PUBLIC_HUB_URL ? { ...env, execution } : env);
+		const response = await app.fetch(
+			request,
+			execution && (env.MERCURE_PUBLIC_HUB_URL || env.brokers?.length || env.trackPage)
+				? { ...env, execution }
+				: env,
+		);
 		response.headers.set("X-Request-Id", request.headers.get("X-Request-Id") || crypto.randomUUID());
 		if (env.CORS_ALLOW_ORIGIN !== "*") response.headers.append("Vary", "Origin");
 		const origin = request.headers.get("Origin");

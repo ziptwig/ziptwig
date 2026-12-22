@@ -6,8 +6,9 @@ import {
 	insertLinkedVisit,
 	insertOrphanVisit,
 } from "../../../infrastructure/database/redirects";
+import { trackerDate } from "../../../infrastructure/services/matomo";
 import { publish } from "../events/mercure";
-import { serialize } from "../links/handlers";
+import { serialize, shortUrl } from "../links/handlers";
 import type { Context } from "../shared/context";
 import { visitorLocation } from "../visits/location";
 
@@ -84,17 +85,35 @@ export async function recordVisit(
 	} else if (!(await insertLinkedVisit(c.db, target, visit, remoteAddr))) {
 		return false;
 	}
-	if (env.MERCURE_PUBLIC_HUB_URL) {
+	const updates = env.MERCURE_PUBLIC_HUB_URL || env.brokers?.length;
+	if (!updates && !env.trackPage) return true;
+	const link = orphan ? null : await findVisitedLink(c.db, target);
+	if (!orphan && !link) return true;
+	if (env.trackPage) {
+		const task = env
+			.trackPage({
+				url: link ? shortUrl(c.origin, env.BASE_PATH, link) : visit.visitedUrl,
+				title: link?.title ?? "",
+				date: trackerDate(visit.date),
+				referrer: visit.referer,
+				userAgent: visit.userAgent,
+				remoteAddr,
+				visitType: orphan ? target : "valid_short_url",
+				isOrphan: orphan,
+				domain: link?.domain || c.url.host,
+				location: visit.visitLocation,
+			})
+			.catch(() => console.error("Matomo publication failed"));
+		c.execution?.waitUntil(task);
+	}
+	if (updates) {
 		const reportedVisit = { ...visit, date: responseDate(visit.date, env.TIMEZONE) };
-		if (orphan) publish(c, ["new-orphan-visit"], { visit: { ...reportedVisit, type: target } });
-		else {
-			const link = await findVisitedLink(c.db, target);
-			if (link)
-				publish(c, [`new-visit/${link.code}`, "new-visit"], {
-					visit: reportedVisit,
-					shortUrl: serialize(c, link),
-				});
-		}
+		if (link)
+			publish(c, [`new-visit/${link.code}`, "new-visit"], {
+				visit: reportedVisit,
+				shortUrl: serialize(c, link),
+			});
+		else publish(c, ["new-orphan-visit"], { visit: { ...reportedVisit, type: target } });
 	}
 	return true;
 }
