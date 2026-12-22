@@ -74,8 +74,20 @@ Redis and RabbitMQ delivery are available on a persistent Bun server, not a Work
 ./ziptwig --redis-pub-sub-enabled=true --redis-servers=rediss://redis.example.com:6379
 ```
 
-- **Redis or Valkey:** Use a single standalone URL. Cluster and Sentinel discovery are not supported. Prefer `rediss://` for network connections. If Redis requires authentication, omit `--redis-servers` and inject `REDIS_SERVERS` privately with credentials in the URL (percent-encode reserved characters). This publisher does not read separate username or password settings.
+- **Redis or Valkey:** Use `--redis-pub-sub-enabled=true` and select a topology below.
 - **RabbitMQ:** Use `--rabbitmq-enabled=true --rabbitmq-host=rabbit.example.com --rabbitmq-use-ssl=true --rabbitmq-port=5671` for a TLS listener on port 5671. The default port is 5672 and `--rabbitmq-vhost` defaults to `/`. Inject `RABBITMQ_USER` and `RABBITMQ_PASSWORD` privately. Grant configure, write and read access for the [event topics](/guide/analytics#publish-to-redis-or-rabbitmq).
+
+### Redis connection
+
+| Redis topology | Native settings |
+| --- | --- |
+| Standalone | `--redis-servers=redis://redis.example.com:6379`. Use `?database=2` (or `/2`) to select a database. Unix sockets use `unix:///path/to/redis.sock`. |
+| Cluster | `--redis-servers=redis://seed-a.example.com:6379,redis://seed-b.example.com:6379`. Supply at least two seed endpoints using the same transport and database zero. The server must be able to reach the member addresses Redis advertises. Nodes discovered from the slot map use the first seed's credentials. |
+| Sentinel | `--redis-servers=redis://sentinel-a.example.com:26379,redis://sentinel-b.example.com:26379 --redis-sentinel-service=mymaster`. One Sentinel endpoint also works. Use the same transport and credentials for every Sentinel endpoint. Set `REDIS_SERVERS_USER` and `REDIS_SERVERS_PASSWORD` privately for the discovered primary, not the Sentinels. |
+
+`--redis-servers` accepts only credential-free URLs. For standalone, Cluster seed or Sentinel authentication, omit that flag and inject `REDIS_SERVERS` privately with credentials in each URL (percent-encode reserved characters). Prefer `rediss://` (also `tls://`) over `redis://` (also `tcp://`) for network connections. In Sentinel mode, TLS protects discovery only; as in Shlink 5.2.1, the connection to the primary is unencrypted, so keep it on a trusted private network. The Sentinel account must allow discovery and subscribe to `+switch-master` to follow promotions. Do not enable ioredis debug logging in environments with secrets.
+
+Redis uses classic Pub/Sub with the original [Shlink event channels](/guide/analytics#publish-to-redis-or-rabbitmq). `CACHE_NAMESPACE` does not prefix those channels. Notifications can be missed during downtime or failover; ZipTwig does not queue them for later delivery or use Redis for caches or locks.
 
 ## Maintenance commands
 

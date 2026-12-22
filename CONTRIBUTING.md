@@ -56,6 +56,17 @@ Link the issue and feature directory. Include failures, fixes, verification, com
 
 The required **Merge gate** combines contribution policy, application checks and native Linux and macOS builds for AMD64 and ARM64. Editing the PR title reruns the checks. The workflow does not publish from a PR or push.
 
+## Test Redis topologies
+
+The Redis integration tests start disposable standalone, Cluster and Sentinel fixtures on loopback. Use a local Docker socket and pull the pinned image before running them:
+
+```sh
+docker pull redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+ZIPTWIG_REDIS_INTEGRATION=1 bun --no-env-file test test/integration/services/redis.test.ts
+```
+
+By default the tests run the native server from source. After `bun run build`, add `ZIPTWIG_REDIS_RUNTIME=binary` to the test command to exercise the compiled executable instead.
+
 ## Compare with Shlink
 
 Use a local Docker socket, Docker Compose v2.24.4 or newer and disposable data. The comparison harness uses the exact PostgreSQL image pinned in the Compose override. Pull both images before starting the database matrix:

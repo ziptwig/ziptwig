@@ -23,11 +23,19 @@ Use `--start-date` and `--end-date` with explicit UTC offsets. CLI reports inclu
 
 ## Configure or diagnose live delivery
 
-On the persistent Bun server, choose only the destinations needed. For Redis or Valkey, use `--redis-pub-sub-enabled=true --redis-servers=rediss://redis.example.com:6379` with a single standalone endpoint. For authentication, omit `--redis-servers` and inject the URL with embedded credentials through private `REDIS_SERVERS`; separate Redis username and password settings do not apply. This version does not discover Cluster or Sentinel. For RabbitMQ, use `--rabbitmq-enabled=true` with `--rabbitmq-host` and the correct port, vhost and TLS settings; inject `RABBITMQ_USER` and `RABBITMQ_PASSWORD` privately.
+On the persistent Bun server, choose only the destinations needed. For Redis or Valkey, use `--redis-pub-sub-enabled=true --redis-servers=rediss://redis.example.com:6379` for standalone. For RabbitMQ, use `--rabbitmq-enabled=true` with `--rabbitmq-host` and the correct port, vhost and TLS settings; inject `RABBITMQ_USER` and `RABBITMQ_PASSWORD` privately.
 
 Subscribe to the full Shlink topic URL, for example `https://shlink.io/new-visit`, as a Redis channel or RabbitMQ queue. Check `--real-time-updates-topics` and tracking exclusions if events are missing. Reused links and skipped visits do not emit new events. Use authorized disposable data to generate an event; otherwise reconcile counts with reports. Delivery is best effort, and payloads can contain private URLs, referrers and locations.
 
 Enable `--matomo-enabled=true` by itself for historical transfer only. For new recorded visits, also explicitly opt in with `--matomo-live-enabled=true`, a trusted `--matomo-base-url`, `--matomo-site-id` and a private `MATOMO_API_TOKEN`. Review the destination and privacy settings first, and avoid sending the same visits again in a history export.
+
+### Select a Redis topology
+
+- **Standalone:** Use one endpoint and leave `--redis-sentinel-service` unset.
+- **Cluster:** Pass two or more comma-separated seeds in `--redis-servers`, use database zero and the same transport, and check that advertised members are reachable.
+- **Sentinel:** Pass one or more Sentinel endpoints and `--redis-sentinel-service=mymaster` (replace with the real service name). TLS here protects discovery only, not the connection to the primary; keep that connection on a trusted private network.
+
+Never put authenticated URLs in `--redis-servers`. Omit the flag and inject `REDIS_SERVERS` privately with percent-encoded credentials in the endpoint URLs. Use the same Sentinel credentials for every Sentinel endpoint. `REDIS_SERVERS_USER` and `REDIS_SERVERS_PASSWORD` are for the discovered Sentinel primary only. Do not replay old visits to compensate for missed Pub/Sub events during failover.
 
 ## Protect exports
 
