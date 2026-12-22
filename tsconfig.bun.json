@@ -1,0 +1,9 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"types": ["bun", "@cloudflare/workers-types"],
+		"moduleDetection": "force"
+	},
+	"include": ["bindings.d.ts", "server.ts", "tools", "test", "src"],
+	"exclude": ["test/support/edge.ts", "test/e2e/runtime.ts"]
+}

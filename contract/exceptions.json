@@ -1,0 +1,158 @@
+{
+	"version": 1,
+	"shlink": "5.2.1",
+	"exceptions": [
+		{
+			"id": "native-product-identity",
+			"kind": "reliability",
+			"operations": ["health", "createShortUrl", "listShortUrls"],
+			"behavior": "Health reports the ZipTwig release, Shlink compatibility version and ZipTwig website. API problem types use the ZipTwig website across all routes.",
+			"reason": "Operators must be able to identify the installed product and release independently of the compatible API.",
+			"evidence": ["test/integration/http/router.test.ts"]
+		},
+		{
+			"id": "ambiguous-credentials",
+			"kind": "security",
+			"operations": ["shortenUrl"],
+			"behavior": "Reject duplicate, bracketed, space-prefixed or NUL-suffixed apiKey parameters instead of choosing one credential.",
+			"reason": "A proxy and the API must not authorize the same request under different identities.",
+			"evidence": ["test/integration/permissions/access.test.ts", "test/integration/http/router.test.ts"]
+		},
+		{
+			"id": "atomic-link-mutations",
+			"kind": "reliability",
+			"operations": ["createShortUrl", "editShortUrl", "shortUrl", "getShortUrlVisits"],
+			"behavior": "Enforce unique custom slugs, reuse equivalent findIfExists creations, serialize edits and admit only one final visit. Parallel PostgreSQL reference workers can admit both requests or return stale edit snapshots.",
+			"reason": "A race must not change a link's destination or bypass its visit limit.",
+			"evidence": ["test/integration/database/races.ts", "test/integration/database/database-profiles.ts"]
+		},
+		{
+			"id": "reference-ambiguous-wall-time-reload",
+			"kind": "reliability",
+			"operations": ["createShortUrl", "editShortUrl", "getShortUrl", "listShortUrls"],
+			"behavior": "Keep the exact instant across a daylight-saving overlap. The reference can reload the second occurrence as the first.",
+			"reason": "Changing a stored offset must not activate or expire a link an hour early.",
+			"evidence": ["test/integration/http/links/dates.test.ts", "test/integration/metadata/timezone.ts"]
+		},
+		{
+			"id": "mount-and-method-boundary",
+			"kind": "security",
+			"operations": ["shortUrl", "trackShortUrl"],
+			"behavior": "Resolve suffixes only inside the mount, never on a body-bearing method. Refuse fallback redirects that could disclose a body.",
+			"reason": "Do not cross application boundaries or forward untrusted request bodies to link destinations.",
+			"evidence": ["test/integration/http/redirects/redirect.test.ts", "test/integration/configurations/deployment.test.ts", "test/integration/http/paths.ts", "test/e2e/deployment/deployment.ts"]
+		},
+		{
+			"id": "credentialed-origins",
+			"kind": "security",
+			"operations": ["listShortUrls", "createShortUrl", "mercureInfo"],
+			"behavior": "Credentialed CORS requires explicit origins. Reject wildcard and arbitrary reflection with credentials.",
+			"reason": "Cross-origin browsers must not receive credentialed access from an untrusted site.",
+			"evidence": ["test/e2e/deployment/startup.test.ts", "test/integration/configurations/deployment.test.ts", "test/e2e/deployment/deployment.ts"]
+		},
+		{
+			"id": "database-readiness",
+			"kind": "reliability",
+			"operations": ["health"],
+			"behavior": "Require a usable default domain in addition to database connectivity. Report failed database probes as 503 even if a terminated connection produces a transient 500 on the reference.",
+			"reason": "Do not route traffic to a reachable but uninitialized database.",
+			"evidence": ["test/integration/database/outage.ts"]
+		},
+		{
+			"id": "utf8-titles",
+			"kind": "reliability",
+			"operations": ["createShortUrl", "editShortUrl", "getShortUrl"],
+			"behavior": "Truncate titles to complete UTF-8 characters within 512 bytes. A split character causes a Shlink write error. SQLite also fails subsequent reads; PostgreSQL retains the previous title.",
+			"reason": "A long title must not make a stored link unreadable.",
+			"evidence": ["test/integration/http/inputs.test.ts", "test/e2e/compare.ts"]
+		},
+		{
+			"id": "trusted-titles",
+			"kind": "security",
+			"operations": ["createShortUrl", "editShortUrl", "shortenUrl"],
+			"behavior": "Require trusted origins at every hop. Limit title requests to 64 KiB, three seconds and eight concurrent lookups. Native DNS targets must be public. Ignore apparent titles inside comments and scripts, and recognize explicit Unicode byte-order marks.",
+			"reason": "Prevent untrusted destinations from directing server-side requests to arbitrary services.",
+			"evidence": ["test/integration/services/titles.test.ts", "test/integration/services/index.ts", "test/e2e/deployment/deployment.ts", "test/integration/services/trusted-titles.ts"]
+		},
+		{
+			"id": "scoped-mercure",
+			"kind": "security",
+			"operations": ["mercureInfo"],
+			"behavior": "Mark updates private and return 403 without a token to restricted keys, even when the reference issues a wildcard subscription.",
+			"reason": "The visit topic identifies a slug but not its domain or owner. Even an exact topic can disclose events outside the credential's scope.",
+			"evidence": ["test/integration/services/mercure.test.ts", "test/integration/services/index.ts", "test/integration/permissions/index.ts"]
+		},
+		{
+			"id": "destination-safety",
+			"kind": "security",
+			"operations": ["createShortUrl", "editShortUrl", "shortenUrl", "setShortUrlRedirectRules", "setDomainRedirects"],
+			"behavior": "Reject executable script and data URLs as redirect targets.",
+			"reason": "Do not turn short links into executable content.",
+			"evidence": ["test/integration/http/redirects/rules.test.ts", "test/integration/http/reports.test.ts"]
+		},
+		{
+			"id": "authority-identity",
+			"kind": "security",
+			"operations": ["createShortUrl", "getShortUrl", "editShortUrl", "deleteShortUrl", "listShortUrls", "shortUrl", "trackShortUrl", "setDomainRedirects", "getDomainVisits"],
+			"behavior": "Reject ambiguous authorities, normalize hostnames and default ports, and preserve non-default ports.",
+			"reason": "Scope checks and routing must identify the same resource.",
+			"evidence": ["test/integration/http/authorities.test.ts"]
+		},
+		{
+			"id": "bounded-inputs",
+			"kind": "security",
+			"operations": ["createShortUrl", "editShortUrl", "setShortUrlRedirectRules", "renameTag", "setDomainRedirects"],
+			"behavior": "Bound generated code length, request bodies (2,000,000 bytes), JSON nesting (511 levels) and forms (1,000 fields, 64 bracket levels). Reject file uploads and malformed form encodings.",
+			"reason": "Limit CPU, memory and stack consumption before processing untrusted input.",
+			"evidence": ["test/integration/http/router.test.ts", "test/integration/http/inputs.test.ts", "test/integration/http/links/links.test.ts", "test/integration/http/input-parity.ts"]
+		},
+		{
+			"id": "trusted-addresses",
+			"kind": "security",
+			"operations": ["shortUrl", "trackShortUrl"],
+			"behavior": "Standalone uses the socket peer unless a trusted proxy is explicitly configured to supply CF-Connecting-IP.",
+			"reason": "Do not allow spoofed IP addresses to control routing, location or tracking exclusions.",
+			"evidence": ["test/e2e/deployment/startup.test.ts", "test/integration/metadata/metadata.test.ts", "test/e2e/deployment/proxy.ts"]
+		},
+		{
+			"id": "ipv6-rules",
+			"kind": "reliability",
+			"operations": ["shortUrl"],
+			"behavior": "Evaluate IPv6 rules instead of reproducing the reference server error.",
+			"reason": "Valid IPv6 addresses should not break redirects.",
+			"evidence": ["test/integration/http/redirects/rules.test.ts"]
+		},
+		{
+			"id": "bounded-classification",
+			"kind": "security",
+			"operations": ["shortUrl", "trackShortUrl"],
+			"behavior": "Browser detection reads up to 2,048 characters and bot detection up to 8,192 bytes.",
+			"reason": "Bound pattern matching on attacker-controlled headers.",
+			"evidence": ["test/integration/metadata/metadata.test.ts", "test/integration/http/redirects/rules.test.ts"]
+		},
+		{
+			"id": "bounded-dates",
+			"kind": "security",
+			"operations": ["createShortUrl", "editShortUrl", "listShortUrls", "getShortUrlVisits", "getDomainVisits", "getTagVisits", "getOrphanVisits", "getNonOrphanVisits"],
+			"behavior": "Accept up to 512 characters of date input, not arbitrary PHP date expressions.",
+			"reason": "Keep parsing work bounded for both writes and report filters.",
+			"evidence": ["test/integration/http/links/dates.test.ts", "test/integration/http/inputs.test.ts"]
+		},
+		{
+			"id": "delete-threshold",
+			"kind": "reliability",
+			"operations": ["deleteShortUrl"],
+			"behavior": "Protect links from deletion at 15 visits by default. Shlink only enables the check when configured.",
+			"reason": "Avoid accidental deletion of active links. Compare with the same threshold on both sides.",
+			"evidence": ["test/integration/matrix/sequences.ts", "test/e2e/deployment/deployment.ts"]
+		},
+		{
+			"id": "text-error-status",
+			"kind": "security",
+			"operations": ["shortenUrl", "createShortUrl", "editShortUrl", "renameTag", "setDomainRedirects", "setShortUrlRedirectRules", "mercureInfo"],
+			"behavior": "Preserve 401, 403 and 413 when returning a generic plain-text problem.",
+			"reason": "Clients must distinguish access and request-size limits from retryable server failures.",
+			"evidence": ["test/integration/http/router.test.ts"]
+		}
+	]
+}

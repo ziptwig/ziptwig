@@ -1,0 +1,41 @@
+{
+	"shlink": "5.2.1",
+	"specSha256": "71fa3ae1ffc1018bae8ac914d617f372b4e1338f9541add44488cd5ff1bb734f",
+	"policiesSha256": "98e33d7557f12b499ea70ebbe30d64fdedf9a48f58b1810ce7b7b1b86b8ad2c4",
+	"problems": {
+		"400 invalid-data": ["createShortUrl", "editShortUrl", "getOrphanVisits", "listShortUrls", "renameTag", "setDomainRedirects", "setShortUrlRedirectRules"],
+		"400 malformed-request-body": ["createShortUrl"],
+		"400 non-unique-slug": ["createShortUrl"],
+		"401 invalid-api-key": ["listShortUrls", "listTags", "shortenUrl"],
+		"401 missing-authentication": [
+			"createShortUrl", "deleteOrphanVisits", "deleteShortUrl", "deleteShortUrlVisits", "deleteTags",
+			"editShortUrl", "getDomainVisits", "getGlobalVisits", "getNonOrphanVisits", "getOrphanVisits",
+			"getShortUrl", "getShortUrlVisits", "getTagVisits", "listDomains", "listShortUrlRedirectRules",
+			"listShortUrls", "listTags", "mercureInfo", "renameTag", "setDomainRedirects",
+			"setShortUrlRedirectRules", "shortenUrl", "tagsWithStats"
+		],
+		"403 forbidden-tag-operation": ["deleteTags", "renameTag"],
+		"404 domain-not-found": ["getDomainVisits", "setDomainRedirects"],
+		"404 short-url-not-found": ["deleteShortUrl", "deleteShortUrlVisits", "editShortUrl", "getShortUrl", "getShortUrlVisits", "listShortUrlRedirectRules", "setShortUrlRedirectRules"],
+		"404 tag-not-found": ["getTagVisits", "renameTag"],
+		"409 tag-conflict": ["renameTag"],
+		"422 invalid-short-url-deletion": ["deleteShortUrl"],
+		"500 internal-server-error": ["createShortUrl", "editShortUrl", "getNonOrphanVisits", "getShortUrl", "listShortUrls", "renameTag"],
+		"501 mercure-not-configured": ["mercureInfo"]
+	},
+	"common": [
+		"createShortUrl 400 application/problem+json /invalidElements/0 must be equal to one of the allowed values",
+		"createShortUrl 400 application/problem+json /invalidElements/0 must be string",
+		"createShortUrl 400 application/problem+json /invalidElements/1 must be equal to one of the allowed values",
+		"createShortUrl 400 application/problem+json /invalidElements/2 must be equal to one of the allowed values",
+		"editShortUrl 200 application/json /tags must be array",
+		"health 200 application/health+json undeclared media",
+		"createShortUrl 400 application/problem+xml undeclared media",
+		"getShortUrl 404 application/problem+xml undeclared media",
+		"renameTag 400 application/problem+xml undeclared media"
+	],
+	"configured": [
+		"health 503 application/health+json undeclared media",
+		"mercureInfo 200 application/json / must have required property 'jwt'"
+	]
+}

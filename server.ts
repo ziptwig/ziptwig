@@ -1,0 +1,112 @@
+import app from "./src/adapters/http/router";
+import { credentials } from "./src/domain/identity/access";
+import { validateCredentials } from "./src/domain/shared/configuration";
+import { basePath } from "./src/domain/shared/deployment";
+import { trackingExclusions } from "./src/domain/visits/address";
+import { hasManagedApiKeys, managedKeyLookup } from "./src/infrastructure/bun/database/api-keys";
+import { postgres } from "./src/infrastructure/bun/database/postgres";
+import { localBinding, openDatabase } from "./src/infrastructure/bun/database/sqlite";
+import { createBunTitleTransport } from "./src/infrastructure/bun/services/title-transport";
+import { loadGeoIp } from "./src/infrastructure/bun/visits/geo-ip";
+import { deployment } from "./src/runtime/settings";
+
+const {
+	API_KEY = "",
+	SQLITE_PATH,
+	DEFAULT_ORIGIN,
+	MERCURE_JWT_SECRET,
+	POSTGRES_PASSWORD_FILE,
+} = Bun.env;
+const port = Number(Bun.env.PORT || 8787);
+const command = Bun.argv[2];
+if (command === "health") {
+	const mount = basePath(Bun.env.BASE_PATH ?? "");
+	const response = await fetch(`http://127.0.0.1:${port}${mount}/rest/health`, {
+		redirect: "error",
+		proxy: false,
+	});
+	process.exit(response.ok ? 0 : 1);
+}
+let { DATABASE_URL } = Bun.env;
+if (POSTGRES_PASSWORD_FILE) {
+	if (!DATABASE_URL) throw new Error("POSTGRES_PASSWORD_FILE requires DATABASE_URL.");
+	const url = new URL(DATABASE_URL);
+	const password = (await Bun.file(POSTGRES_PASSWORD_FILE).text()).replace(/\n+$/, "");
+	if (!password) throw new Error("Empty PostgreSQL password file.");
+	url.password = encodeURIComponent(password);
+	DATABASE_URL = url.href;
+}
+if (command === "migrate:pg") {
+	const db = postgres(DATABASE_URL ?? "", 1);
+	try {
+		await db.migrate();
+		console.info("PostgreSQL migrations applied.");
+	} finally {
+		await db.close();
+	}
+	process.exit(0);
+}
+if (command !== undefined) {
+	const { runConsole } = await import("./src/adapters/cli/main");
+	process.exit(await runConsole(Bun.argv.slice(2), DATABASE_URL));
+}
+if (API_KEY || Bun.env.API_KEYS) validateCredentials(API_KEY);
+const hosted = Boolean(Bun.env.VERCEL || Bun.env.AWS_LAMBDA_FUNCTION_NAME || Bun.env.K_SERVICE);
+if (hosted && !DATABASE_URL)
+	throw new Error("Serverless instances require a durable PostgreSQL DATABASE_URL.");
+const origin = new URL(DEFAULT_ORIGIN || `http://127.0.0.1:${port}`);
+if (
+	(hosted && !DEFAULT_ORIGIN) ||
+	!["https:", "http:"].includes(origin.protocol) ||
+	origin.href !== `${origin.origin}/`
+)
+	throw new Error("Set DEFAULT_ORIGIN to the public HTTP(S) origin without a path.");
+const settings = deployment(Bun.env);
+const API_KEYS = Bun.env.API_KEYS
+	? credentials(Bun.env.API_KEYS, API_KEY, settings.API_KEY_NAME, origin.origin)
+	: undefined;
+const trustConnectingIp = Bun.env.TRUST_CF_CONNECTING_IP === "true";
+const DISABLE_TRACKING_FROM = Bun.env.DISABLE_TRACKING_FROM
+	? trackingExclusions(Bun.env.DISABLE_TRACKING_FROM)
+	: undefined;
+const geoIp =
+	Bun.env.GEOLITE_DB_PATH &&
+	settings.DISABLE_IP_TRACKING !== "true" &&
+	settings.DISABLE_TRACKING !== "true"
+		? await loadGeoIp(Bun.env.GEOLITE_DB_PATH)
+		: undefined;
+if (!DATABASE_URL && !SQLITE_PATH) await Bun.write(".local/.gitignore", "*\n");
+const DB = DATABASE_URL
+	? postgres(DATABASE_URL, Number(Bun.env.PG_POOL_SIZE || (hosted ? 2 : 8))).store
+	: localBinding(openDatabase(SQLITE_PATH || ".local/ziptwig.sqlite"));
+if (!API_KEY && !(await hasManagedApiKeys(DB))) validateCredentials(API_KEY);
+const env = {
+	...settings,
+	API_KEY,
+	API_KEYS,
+	findManagedApiKey: managedKeyLookup(DB),
+	DEFAULT_ORIGIN: origin.origin,
+	DISABLE_TRACKING_FROM,
+	MERCURE_JWT_SECRET,
+	fetchTitle: createBunTitleTransport(!hosted && Bun.env.TITLE_ALLOW_LOOPBACK === "true"),
+	DB,
+};
+const server = Bun.serve({
+	port,
+	hostname: Bun.env.HOST || "127.0.0.1",
+	fetch(request, server) {
+		// Rules and local GeoIP must see the same trusted address. Never fall
+		// back to an inbound header when there is no peer (e.g. a Unix socket).
+		if (!trustConnectingIp) {
+			const peer = server.requestIP(request);
+			if (peer) request.headers.set("CF-Connecting-IP", peer.address);
+			else request.headers.delete("CF-Connecting-IP");
+		}
+		if (geoIp && !new URL(request.url).pathname.startsWith(`${settings.BASE_PATH}/rest/`)) {
+			const cf = geoIp(request);
+			if (cf) Object.defineProperty(request, "cf", { value: cf });
+		}
+		return app.fetch(request, env);
+	},
+});
+console.info("ZipTwig listening at", server.url.href);

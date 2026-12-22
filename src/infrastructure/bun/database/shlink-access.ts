@@ -1,0 +1,72 @@
+import { type SQL, sql } from "drizzle-orm";
+import type { Database } from "../../database/connection";
+import type { ShlinkKey, ShlinkOwner } from "./shlink-source";
+
+// Only an exact replay may reuse a key. Any other name/hash collision must fail the
+// transaction, not update a local credential or silently bind its links to another key.
+function insertKey(key: ShlinkKey) {
+	const { name, hash, domain, expiresAt } = key;
+	const enabled = Number(key.enabled);
+	const authorOnly = Number(key.authorOnly);
+	const noOrphanVisits = Number(key.noOrphanVisits);
+	return sql`INSERT INTO ziptwig_api_keys
+		(name, key_id, key_hash, enabled, expires_at, author_only, domain, no_orphan_visits, ordinal)
+		SELECT ${name}, ${crypto.randomUUID()}, ${hash}, ${enabled}, ${expiresAt},
+			${authorOnly}, ${domain}, ${noOrphanVisits}, COALESCE((SELECT MAX(ordinal) FROM ziptwig_api_keys), 0) + 1
+		WHERE NOT EXISTS (
+			SELECT 1 FROM ziptwig_api_keys WHERE name = ${name} AND key_hash = ${hash}
+			AND enabled = ${enabled} AND expires_at IS NOT DISTINCT FROM ${expiresAt}
+			AND author_only = ${authorOnly} AND domain IS NOT DISTINCT FROM ${domain}
+			AND no_orphan_visits = ${noOrphanVisits}
+		)`;
+}
+
+function assignOwners(batch: SQL[], keys: ShlinkKey[], owners: ShlinkOwner[]) {
+	const names = new Map(keys.map((key) => [key.id, key.name]));
+	// LEFT JOIN + NOT NULL turns missing, ambiguous or differently owned targets into
+	// a rollback. Use the source code, not a local code generated on collision.
+	batch.push(
+		sql`CREATE TEMP TABLE shlink_owners (link_id BIGINT NOT NULL PRIMARY KEY, key_id TEXT NOT NULL)`,
+	);
+	for (let start = 0; start < owners.length; start += 500) {
+		const values: SQL[] = [];
+		for (let i = start; i < Math.min(start + 500, owners.length); i++) {
+			const { code, domain, longUrl, keyId } = owners[i];
+			values.push(sql`(${code}, ${domain ?? ""}, ${longUrl}, ${names.get(keyId) ?? null})`);
+		}
+		batch.push(sql`WITH incoming(code, domain, url, name) AS (VALUES ${sql.join(values, sql`, `)})
+			INSERT INTO shlink_owners(link_id, key_id)
+			SELECT l.id, k.key_id FROM incoming i
+			LEFT JOIN ziptwig_api_keys k ON k.name = i.name
+			LEFT JOIN links l ON l.import_source = 'shlink' AND l.import_code = i.code
+				AND l.domain = i.domain AND l.long_url = i.url AND l.api_key_name IS NULL
+				AND (l.managed_api_key_id IS NULL OR l.managed_api_key_id = k.key_id)`);
+	}
+	batch.push(
+		sql`UPDATE links SET managed_api_key_id = o.key_id FROM shlink_owners o
+			WHERE links.id = o.link_id AND links.managed_api_key_id IS NULL`,
+		sql`DROP TABLE shlink_owners`,
+	);
+}
+
+export async function importShlinkAccess(db: Database, keys: ShlinkKey[], owners: ShlinkOwner[]) {
+	const batch: SQL[] = [];
+	if (db.dialect === "pg") {
+		batch.push(sql`LOCK TABLE ziptwig_api_keys IN SHARE ROW EXCLUSIVE MODE`);
+		if (owners.length) batch.push(sql`LOCK TABLE links IN SHARE ROW EXCLUSIVE MODE`);
+	}
+	for (const key of keys) batch.push(insertKey(key));
+	for (const domain of new Set(keys.map((key) => key.domain))) {
+		if (domain !== null)
+			batch.push(sql`INSERT INTO domains (domain) VALUES (${domain}) ON CONFLICT DO NOTHING`);
+	}
+	if (owners.length) assignOwners(batch, keys, owners);
+	try {
+		await db.batch(batch);
+	} catch {
+		// Driver messages can include bound key hashes. Never pass them to the console.
+		throw new Error(
+			"Could not import credentials. Check for key or ownership conflicts and database permissions. No keys or ownership changes were applied.",
+		);
+	}
+}

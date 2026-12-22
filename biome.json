@@ -1,0 +1,74 @@
+{
+	"files": { "includes": ["src/**", "tools/**", "test/**", "*.json", "server.ts"] },
+	"formatter": { "lineWidth": 105 },
+	"linter": { "rules": { "preset": "recommended" } },
+	"overrides": [
+		{
+			"includes": ["server.ts", "src/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["**/test/**", "**/tools/**", "**/scripts/**"],
+										"message": "Production code cannot depend on tests or tools."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/domain/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"**",
+											"!./*",
+											"!../shared/*",
+											"!../visits/*",
+											"!../identity/*",
+											"!ipaddr.js"
+										],
+										"message": "Domain policies may only use local policies and ipaddr.js."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/application/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["**", "!./*", "!../../domain/**"],
+										"message": "Use cases may only depend on other use cases and domain policies."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	]
+}

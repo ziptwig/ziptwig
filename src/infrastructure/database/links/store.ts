@@ -1,0 +1,110 @@
+import { type SQL, sql } from "drizzle-orm";
+import type { Creation, LinkFields, LinkInsert, SavedLink } from "../../../application/links/create";
+import type { Scope } from "../../../domain/identity/access";
+import type { Link } from "../../../domain/links/link";
+import { linkScope } from "../access";
+import { type Database, jsonEach } from "../connection";
+
+export function findStoredLink(db: Database, domain: string, code: string, scope: Scope) {
+	return db.first<Link>(
+		sql`SELECT * FROM links WHERE domain = ${domain} AND code = ${code}${linkScope(scope)}`,
+	);
+}
+
+function reusableLink(
+	db: Database,
+	fields: LinkFields,
+	domain: string,
+	custom: string | null,
+	scope: Scope,
+) {
+	const clauses: SQL[] = [];
+	if (custom !== null) clauses.push(sql`code = ${custom}`);
+	if (domain) clauses.push(sql`domain = ${domain}`);
+	for (const column of ["long_url", "max_visits", "valid_since", "valid_until"] as const) {
+		const value = fields[column];
+		if (value != null) clauses.push(sql`${sql.identifier(column)} = ${value}`);
+	}
+	const tags = fields.tags;
+	if (tags && tags !== "[]") {
+		const sameLength =
+			db.dialect === "pg"
+				? sql`json_array_length(links.tags::json) = json_array_length(${tags}::json)`
+				: sql`json_array_length(links.tags) = json_array_length(${tags})`;
+		clauses.push(
+			sameLength,
+			sql`NOT EXISTS (
+				SELECT j.value FROM ${jsonEach(db, sql`links.tags`)} AS j
+				EXCEPT SELECT wanted.value FROM ${jsonEach(db, sql`${tags}`)} AS wanted
+			)`,
+		);
+	}
+	return sql`SELECT * FROM links WHERE ${sql.join(clauses, sql` AND `)}${linkScope(scope)} ORDER BY id LIMIT 1`;
+}
+
+export function findReusableLink(db: Database, { fields, domain, custom }: Creation, scope: Scope) {
+	return db.first<Link>(reusableLink(db, fields, domain, custom, scope));
+}
+
+export async function insertLink(
+	db: Database,
+	input: LinkInsert,
+	scope: Scope,
+	managedKeyId?: string,
+): Promise<SavedLink | null> {
+	const { code, fields, domain, createdAt, keyName, reuse } = input;
+	const columns = ["code", "domain", "created_at", "api_key_name", ...Object.keys(fields)];
+	const values = [code, domain, createdAt, keyName, ...Object.values(fields)];
+	const parameters = values.map((value) => sql`${value}`);
+	if (managedKeyId !== undefined) {
+		columns[3] = "managed_api_key_id";
+		parameters[3] = sql`(SELECT key_id FROM ziptwig_api_keys WHERE key_id = ${managedKeyId})`;
+	}
+	const into = sql`INSERT INTO links (${sql.join(columns.map(sql.identifier), sql`, `)})`;
+	const params = sql.join(parameters, sql`, `);
+	const returning = sql`ON CONFLICT (domain, code) DO NOTHING RETURNING *`;
+	if (!reuse) {
+		const [created] = await db.all<Link>(sql`${into} VALUES (${params}) ${returning}`);
+		return created ? { kind: "created", link: created } : null;
+	}
+	const match = reusableLink(db, fields, domain, reuse.custom, scope);
+	// Look up after the guarded insert so conflicts with concurrent standalone inserts can be reused.
+	const [[created], [existing]] = await db.batch<Link>(
+		[sql`${into} SELECT ${params} WHERE NOT EXISTS (${match}) ${returning}`, match],
+		"write",
+	);
+	if (created) return { kind: "created", link: created };
+	return existing ? { kind: "existing", link: existing } : null;
+}
+
+export async function updateStoredLink(
+	db: Database,
+	domain: string,
+	code: string,
+	fields: LinkFields,
+	scope: Scope,
+): Promise<Link | null> {
+	const assignments = Object.entries(fields).map(
+		([field, value]) => sql`${sql.identifier(field)} = ${value}`,
+	);
+	const [updated] = await db.all<Link>(sql`
+		UPDATE links SET ${sql.join(assignments, sql`, `)}
+		WHERE domain = ${domain} AND code = ${code}${linkScope(scope)} RETURNING *
+	`);
+	return updated ?? null;
+}
+
+export async function deleteStoredLink(
+	db: Database,
+	domain: string,
+	code: string,
+	threshold: number | null,
+	scope: Scope,
+): Promise<boolean> {
+	const limit =
+		threshold === null ? sql.empty() : sql` AND total < CAST(${threshold} AS DOUBLE PRECISION)`;
+	const [deleted] = await db.all(sql`
+		DELETE FROM links WHERE domain = ${domain} AND code = ${code}${linkScope(scope)}${limit} RETURNING id
+	`);
+	return Boolean(deleted);
+}
