@@ -25,7 +25,7 @@ export function searchMatcher(db: Database, term: string): (column: SQL) => SQL 
 		if (pattern.length > 4000) return (column) => sql`dbo.ziptwig_long_match(${column}, ${term}, 0) = 1`;
 		return (column) => sql`${column} LIKE ${pattern}`;
 	}
-	if (db.dialect === "pg") {
+	if (db.dialect !== "sqlite") {
 		const pattern = `%${term}%`;
 		return (column) => sql`${column} LIKE ${pattern}`;
 	}

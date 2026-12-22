@@ -18,7 +18,6 @@ const enabled = sql`enabled = 1`;
 const active = () => sql`${enabled} AND (expires_at IS NULL OR expires_at > ${Date.now()})`;
 export const apiKeyHash = (key: string) => createHash("sha256").update(key).digest("hex");
 const nextOrdinal = sql`(SELECT COALESCE(MAX(ordinal), 0) + 1 FROM ziptwig_api_keys)`;
-const namedKey = (name: string) => sql`name = ${name}`;
 const keyWriteLock = (db: Database) =>
 	db.dialect === "pg" ? [sql`LOCK TABLE ziptwig_api_keys IN SHARE ROW EXCLUSIVE MODE`] : [];
 
@@ -62,6 +61,10 @@ export async function managedDomainId(db: Database, domain: string) {
 }
 
 export function managedApiKeys(db: Database) {
+	const namedKey = (name: string) =>
+		db.dialect === "mysql"
+			? sql`name_digest = UNHEX(SHA2(${name}, 256)) AND name = ${name}`
+			: sql`name = ${name}`;
 	return {
 		async hasName(name: string) {
 			return (await db.first(sql`SELECT 1 FROM ziptwig_api_keys WHERE ${namedKey(name)}`)) !== null;
@@ -69,6 +72,27 @@ export function managedApiKeys(db: Database) {
 		async create(key, { name, expiresAt, authorOnly, domain, noOrphanVisits }) {
 			const keyId = crypto.randomUUID();
 			const hash = apiKeyHash(key);
+			if (db.dialect === "mysql") {
+				return db.transaction(async (tx) => {
+					if (
+						await tx.first(
+							sql`SELECT 1 FROM ziptwig_api_keys WHERE (${namedKey(name)}) OR key_hash = ${hash}`,
+						)
+					)
+						return false;
+					await tx.execute(sql`INSERT INTO ziptwig_api_keys (name, key_id, key_hash, expires_at, author_only, domain, no_orphan_visits)
+						VALUES (${name}, ${keyId}, ${hash}, ${expiresAt}, ${Number(authorOnly)}, ${domain}, ${Number(noOrphanVisits)})`);
+					if (domain === "")
+						await tx.execute(
+							sql`INSERT INTO ziptwig_domain_ids (authority) VALUES ('') ON DUPLICATE KEY UPDATE authority = authority`,
+						);
+					else if (domain !== null)
+						await tx.execute(
+							sql`INSERT INTO domains (domain) VALUES (${domain}) ON DUPLICATE KEY UPDATE domain = domain`,
+						);
+					return true;
+				});
+			}
 			const values = sql`${name}, ${keyId}, ${hash}, ${expiresAt}, ${Number(authorOnly)}, ${domain}, ${Number(noOrphanVisits)}, ${nextOrdinal}`;
 			const into = sql`INSERT INTO ziptwig_api_keys (name, key_id, key_hash, expires_at, author_only, domain, no_orphan_visits, ordinal)`;
 			if (db.dialect === "mssql") {
@@ -99,6 +123,15 @@ export function managedApiKeys(db: Database) {
 			return created.length > 0;
 		},
 		async initialize(key, name) {
+			if (db.dialect === "mysql") {
+				return db.transaction(async (tx) => {
+					if (await tx.first(sql`SELECT 1 FROM ziptwig_api_keys LIMIT 1`)) return false;
+					await tx.execute(
+						sql`INSERT INTO ziptwig_api_keys (name, key_id, key_hash) VALUES (${name}, ${crypto.randomUUID()}, ${apiKeyHash(key)})`,
+					);
+					return true;
+				});
+			}
 			const results = await db.batch([
 				...keyWriteLock(db),
 				returningName(
@@ -128,6 +161,12 @@ export function managedApiKeys(db: Database) {
 			}));
 		},
 		async disable(name) {
+			if (db.dialect === "mysql") {
+				return db.transaction(
+					async (tx) =>
+						(await tx.execute(sql`UPDATE ziptwig_api_keys SET enabled = 0 WHERE ${namedKey(name)}`)) > 0,
+				);
+			}
 			return (
 				(await db.first(
 					returningName(
@@ -139,6 +178,11 @@ export function managedApiKeys(db: Database) {
 			);
 		},
 		async delete(name) {
+			if (db.dialect === "mysql")
+				return db.transaction(
+					async (tx) =>
+						(await tx.execute(sql`DELETE FROM ziptwig_api_keys WHERE ${namedKey(name)}`)) > 0,
+				);
 			return (
 				(await db.first(
 					returningName(db, sql`DELETE FROM ziptwig_api_keys WHERE ${namedKey(name)}`, sql`name`),
@@ -146,6 +190,20 @@ export function managedApiKeys(db: Database) {
 			);
 		},
 		async rename(previous, name, reserved = false) {
+			if (db.dialect === "mysql") {
+				return db.transaction(async (tx) => {
+					if (!(await tx.first(sql`SELECT 1 FROM ziptwig_api_keys WHERE ${namedKey(previous)}`)))
+						return "missing";
+					if (
+						reserved ||
+						(previous !== name &&
+							(await tx.first(sql`SELECT 1 FROM ziptwig_api_keys WHERE ${namedKey(name)}`)))
+					)
+						return "conflict";
+					await tx.execute(sql`UPDATE ziptwig_api_keys SET name = ${name} WHERE ${namedKey(previous)}`);
+					return "renamed";
+				});
+			}
 			const available =
 				previous === name
 					? sql`1 = 1`

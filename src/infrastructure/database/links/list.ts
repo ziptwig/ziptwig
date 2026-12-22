@@ -19,15 +19,21 @@ const ordering: Record<LinkFilter["order"]["field"], { expression: SQL; text?: t
 // Pass each whole set as one JSON parameter, independent of D1's bound-variable limit.
 function wantedTags(db: Database, values: ReadonlySet<string>) {
 	if (!values.size) return null;
-	const elements = jsonEach(db, sql`${JSON.stringify([...values])}`);
-	return sql`SELECT wanted.value FROM ${elements} AS wanted`;
+	const json = JSON.stringify([...values]);
+	const elements = jsonEach(db, sql`${json}`);
+	return { json, rows: sql`SELECT wanted.value FROM ${elements} AS wanted` };
 }
 
-function matchesTags(db: Database, all: boolean, wanted: SQL) {
+function matchesTags(db: Database, all: boolean, wanted: { json: string; rows: SQL }) {
+	if (db.dialect === "mysql") {
+		return all
+			? sql`JSON_CONTAINS(links.tags, ${wanted.json})`
+			: sql`JSON_OVERLAPS(links.tags, ${wanted.json})`;
+	}
 	const tags = jsonEach(db, sql`links.tags`);
 	return all
-		? sql`NOT EXISTS (${wanted} EXCEPT SELECT j.value FROM ${tags} AS j)`
-		: sql`EXISTS (SELECT 1 FROM ${tags} AS j WHERE j.value IN (${wanted}))`;
+		? sql`NOT EXISTS (${wanted.rows} EXCEPT SELECT j.value FROM ${tags} AS j)`
+		: sql`EXISTS (SELECT 1 FROM ${tags} AS j WHERE j.value IN (${wanted.rows}))`;
 }
 
 export function readLinks(
@@ -65,10 +71,13 @@ export function readLinks(
 		// With an ANY inclusion filter only the matching tag rows participate in search.
 		if (!wanted || !tags.all) {
 			const match = matches(sql`j.value`);
-			const subset = wanted ? sql` AND j.value IN (${wanted})` : sql.empty();
-			alternatives.push(sql`EXISTS (
-				SELECT 1 FROM ${jsonEach(db, sql`links.tags`)} AS j WHERE ${match}${subset}
-			)`);
+			const subset = wanted ? sql` AND j.value IN (${wanted.rows})` : sql.empty();
+			// MySQL cannot reliably evaluate JSON_TABLE on an outer LONGTEXT column.
+			alternatives.push(
+				db.dialect === "mysql"
+					? sql`id IN (SELECT l.id FROM links AS l CROSS JOIN ${jsonEach(db, sql`l.tags`)} AS j WHERE ${match}${subset})`
+					: sql`EXISTS (SELECT 1 FROM ${jsonEach(db, sql`links.tags`)} AS j WHERE ${match}${subset})`,
+			);
 		}
 		clauses.push(sql`(${sql.join(alternatives, sql` OR `)})`);
 	}

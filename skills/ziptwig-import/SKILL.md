@@ -11,6 +11,8 @@ Back up both sides. Rehearse on an empty, private ZipTwig database. Pass `--conf
 
 For a native SQL Server destination, use a private `mssql://` `DATABASE_URL` for the separate ZipTwig database and confirm its schema was applied with `migrate:mssql` before importing. Keep the URL out of command arguments and logs. This selects the destination only; it does not add SQL Server as a source for Shlink key transfer.
 
+For a native MySQL or MariaDB destination, use a private `mysql://` or `mariadb://` `DATABASE_URL` for the separate ZipTwig database and confirm `migrate:mysql` has applied the schema. Do not pass the URL as an argument or reuse the Shlink connection as the destination. Follow the source prompt rules below separately.
+
 Confirm the target and data to transfer before writing. Run the interactive importer in a private terminal; prompts and output can contain credentials and URLs. In Docker use `docker exec -it ziptwig /usr/local/bin/ziptwig` in place of `./ziptwig` and ensure input files are accessible inside the container.
 
 ## Choose one source

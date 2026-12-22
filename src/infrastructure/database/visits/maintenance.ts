@@ -65,6 +65,11 @@ export async function* visitsToLocate(db: Database, mode: "pending" | "empty" | 
 }
 
 export async function replaceVisitLocation(db: Database, id: VisitId, before: string, after: object) {
+	if (db.dialect === "mysql")
+		return (
+			(await db.execute(sql`UPDATE visits SET location = ${JSON.stringify(after)}
+		WHERE id = ${id} AND location = ${before}`)) > 0
+		);
 	const row = await db.first(
 		changed(
 			db,

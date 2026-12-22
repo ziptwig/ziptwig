@@ -27,9 +27,14 @@ it.each([
 	}
 });
 
-it("refuses a PostgreSQL migration without a database instead of starting HTTP", async () => {
-	const task = Bun.spawn([process.execPath, "--no-env-file", "server.ts", "migrate:pg"], {
-		env: { SQLITE_PATH: ":memory:" },
+it.each([
+	["migrate:pg", ""],
+	["migrate:mysql", ""],
+	["migrate:mysql", "postgres://127.0.0.1/other"],
+	["migrate:pg", "mysql://127.0.0.1/other"],
+])("refuses %s with missing or incompatible DATABASE_URL (%s)", async (command, url) => {
+	const task = Bun.spawn([process.execPath, "--no-env-file", "server.ts", command], {
+		env: { SQLITE_PATH: ":memory:", DATABASE_URL: url },
 		stdout: "pipe",
 		stderr: "pipe",
 		timeout: 2000,

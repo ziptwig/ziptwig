@@ -3,12 +3,29 @@ import type { Window } from "../../domain/shared/pagination";
 
 // Infrastructure contract. Application ports expose operations, not statements or drivers.
 type Row = Record<string, unknown>;
-export interface Database {
-	readonly dialect: "sqlite" | "pg" | "mssql";
+interface Session {
 	first<T = Row>(query: SQL): Promise<T | null>;
 	all<T = Row>(query: SQL): Promise<T[]>;
-	batch<T = Row>(queries: SQL[], mode?: "read" | "write"): Promise<T[][]>;
 }
+
+export interface MysqlSession extends Session {
+	execute(query: SQL): Promise<number>;
+}
+
+type Backend =
+	| { readonly dialect: "sqlite" | "pg" | "mssql" }
+	| (MysqlSession & {
+			readonly dialect: "mysql";
+			transaction<T>(
+				work: (tx: MysqlSession) => Promise<T>,
+				mode?: "read" | "write" | "visit",
+			): Promise<T>;
+	  });
+
+export type Database = Session &
+	Backend & {
+		batch<T = Row>(queries: SQL[], mode?: "read" | "write"): Promise<T[][]>;
+	};
 
 export async function hasDefaultDomain(db: Database) {
 	return !!(await db.first(sql`SELECT 1 FROM domains WHERE domain = ''`));
@@ -26,11 +43,12 @@ export function pageLimit(db: Database, limit: number, offset = 0) {
 		: sql`LIMIT ${limit} OFFSET ${offset}`;
 }
 
-// SQL Server's index key has a byte limit. Seek on the persisted digest and verify the full slug.
-export function exactCode(db: Database, code: SQL) {
-	return db.dialect === "mssql"
-		? sql`code_digest = HASHBYTES('SHA2_256', ${code}) AND code = ${code}`
-		: sql`code = ${code}`;
+// Network backends with bounded index keys seek on the full slug digest, then verify the slug itself.
+export function exactCode(db: Database, code: SQL | string) {
+	if (db.dialect === "mssql")
+		return sql`code_digest = HASHBYTES('SHA2_256', ${code}) AND code = ${code}`;
+	if (db.dialect === "mysql") return sql`code_digest = UNHEX(SHA2(${code}, 256)) AND code = ${code}`;
+	return sql`code = ${code}`;
 }
 
 export function crossJson(db: Database, expression: SQL) {
@@ -59,6 +77,8 @@ export async function counted<T>(db: Database, query: SQL, limit: number, offset
 
 export function jsonEach(db: Database, expr: SQL) {
 	if (db.dialect === "mssql") return sql`OPENJSON(${expr})`;
+	if (db.dialect === "mysql")
+		return sql`JSON_TABLE(${expr}, '$[*]' COLUMNS(value LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PATH '$'))`;
 	return db.dialect === "pg" ? sql`json_array_elements_text((${expr})::json)` : sql`json_each(${expr})`;
 }
 

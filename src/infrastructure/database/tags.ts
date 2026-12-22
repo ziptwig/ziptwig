@@ -40,13 +40,14 @@ export function readTagStats(db: Database, scope: Scope, filter: TagFilter, wind
 	const { where, order } = tagClauses(db, filter);
 	const name = sql`name`;
 	let sort = name;
-	if (filter.field === "shortUrlsCount") sort = sql`"shortUrlsCount"`;
+	const shortUrlsCount = sql.identifier("shortUrlsCount");
+	if (filter.field === "shortUrlsCount") sort = sql`${shortUrlsCount}`;
 	if (filter.field === "visits") sort = sql`total`;
 	if (filter.field === "nonBotVisits") sort = sql`(coalesce(stats.total, 0) - coalesce(stats.bots, 0))`;
 	return readPage<TagStats>(
 		db,
 		sql`
-		SELECT name AS tag, coalesce(stats.n, 0) AS "shortUrlsCount",
+			SELECT name AS tag, coalesce(stats.n, 0) AS ${shortUrlsCount},
 		       coalesce(stats.total, 0) AS total, coalesce(stats.bots, 0) AS bots
 		FROM tags ${restricted(scope) ? sql`INNER` : sql`LEFT`} JOIN (
 			SELECT j.value AS tag, count(*) AS n, sum(l.total) AS total, sum(l.bots) AS bots
@@ -63,10 +64,19 @@ function collectTags(db: Database, elements: SQL, value: SQL, filter = sql.empty
 		return sql`SELECT CONCAT(N'[',
   STRING_AGG(CONVERT(nvarchar(max), N'"' + STRING_ESCAPE(${value}, 'json') + N'"'), N',')
    WITHIN GROUP (ORDER BY CAST(j.[key] AS int)), N']') FROM ${elements} AS j ${filter}`;
+	if (db.dialect === "mysql")
+		return sql`SELECT coalesce(JSON_ARRAYAGG(${value}), '[]') FROM ${elements} AS j ${filter}`;
 	return db.dialect === "pg"
 		? sql`SELECT coalesce(json_agg(${value} ORDER BY j.ordinality)::text, '[]')
 		      FROM ${elements} WITH ORDINALITY AS j(value, ordinality) ${filter}`
 		: sql`SELECT json_group_array(${value}) FROM ${elements} AS j ${filter}`;
+}
+
+function rewriteMysqlTags(replacement: SQL, membership: SQL) {
+	// DISTINCT materializes the original arrays before MySQL overwrites the JSON_TABLE input.
+	return sql`UPDATE links JOIN (
+		SELECT DISTINCT id, (${replacement}) AS changed FROM links WHERE EXISTS (${membership})
+	) AS edits ON links.id = edits.id SET links.tags = edits.changed`;
 }
 
 export async function renameTag(
@@ -84,6 +94,15 @@ export async function renameTag(
 		elements,
 		sql`CASE j.value WHEN ${oldName} THEN ${newName} ELSE j.value END`,
 	);
+	if (db.dialect === "mysql") {
+		return db.transaction(async (tx) => {
+			if (!(await tx.first(existing))) return "missing";
+			if (await tx.first(sql`SELECT 1 FROM tags WHERE name = ${newName}`)) return "conflict";
+			await tx.execute(sql`UPDATE tags SET name = ${newName} WHERE name = ${oldName}`);
+			await tx.execute(rewriteMysqlTags(replacement, membership));
+			return "renamed";
+		});
+	}
 	if (db.dialect === "pg") {
 		// RETURNING gates both writes on claiming the new name, even if a concurrent insert wins it.
 		const [[result]] = await db.batch<{ found: boolean; renamed: boolean }>(
@@ -126,11 +145,12 @@ export async function deleteTags(db: Database, names: readonly string[]): Promis
 	const elements = jsonEach(db, sql`links.tags`);
 	const targets = sql`SELECT targets.value FROM ${jsonEach(db, sql`${JSON.stringify(names)}`)} AS targets`;
 	const keep = collectTags(db, elements, sql`j.value`, sql`WHERE j.value NOT IN (${targets})`);
+	const membership = sql`SELECT 1 FROM ${elements} AS j WHERE j.value IN (${targets})`;
 	await db.batch(
 		[
-			sql`UPDATE links SET tags = (${keep}) WHERE EXISTS (
-			SELECT 1 FROM ${elements} AS j WHERE j.value IN (${targets})
-		)`,
+			db.dialect === "mysql"
+				? rewriteMysqlTags(keep, membership)
+				: sql`UPDATE links SET tags = (${keep}) WHERE EXISTS (${membership})`,
 			sql`DELETE FROM tags WHERE name IN (${targets})`,
 		],
 		"write",

@@ -25,14 +25,16 @@ export async function patchDomainRedirects(
 ) {
 	const columns: SQL[] = [sql`domain`];
 	const values: SQL[] = [sql`${domain}`];
-	const updates: SQL[] = [sql`domain = excluded.domain`];
+	const updates: SQL[] = [db.dialect === "mysql" ? sql`domain = domain` : sql`domain = excluded.domain`];
 	for (const field of redirectFields) {
 		const value = patch[field];
 		if (value === undefined) continue;
 		const column = sql.identifier(redirectColumns[field]);
 		columns.push(sql`${column}`);
 		values.push(sql`${value}`);
-		updates.push(sql`${column} = excluded.${column}`);
+		updates.push(
+			db.dialect === "mysql" ? sql`${column} = ${value}` : sql`${column} = excluded.${column}`,
+		);
 	}
 
 	const permitted =
@@ -54,6 +56,18 @@ export async function patchDomainRedirects(
     WHERE NOT EXISTS (SELECT 1 FROM ziptwig_domain_ids WHERE authority = ${defaultAuthority})`);
 		const [[result]] = await db.batch<DomainRedirects>(statements);
 		return result ?? null;
+	}
+	if (db.dialect === "mysql") {
+		return db.transaction(async (tx) => {
+			if (scope.author !== undefined && !(await tx.first(sql`SELECT 1${permitted}`))) return null;
+			await tx.execute(sql`INSERT INTO domains (${sql.join(columns, sql`, `)}) VALUES (${sql.join(values, sql`, `)})
+				ON DUPLICATE KEY UPDATE ${sql.join(updates, sql`, `)}`);
+			if (domain === "" && defaultAuthority !== undefined && scope.author === undefined)
+				await tx.execute(
+					sql`INSERT INTO ziptwig_domain_ids (authority) VALUES (${defaultAuthority}) ON DUPLICATE KEY UPDATE authority = authority`,
+				);
+			return tx.first<DomainRedirects>(sql`SELECT ${redirects} FROM domains WHERE domain = ${domain}`);
+		});
 	}
 	// Updating supplied columns only also preserves concurrent patches of different fields.
 	const update = sql`
@@ -89,6 +103,12 @@ export async function deleteVisits(db: Database, linkId: number | null): Promise
 	if (db.dialect === "mssql") {
 		const count = await db.first<{ n: number }>(sql`${deletion}; SELECT @@ROWCOUNT AS n`);
 		return count?.n ?? 0;
+	}
+	if (db.dialect === "mysql") {
+		return db.transaction(async (tx) => {
+			if (linkId !== null) await tx.first(sql`SELECT id FROM links WHERE id = ${linkId} FOR UPDATE`);
+			return tx.execute(deletion);
+		}, "visit");
 	}
 	if (db.dialect === "pg") {
 		const [count] = await db.all<{ n: number | string }>(sql`

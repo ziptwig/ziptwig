@@ -9,6 +9,8 @@ Use the server's executable and database configuration. The CLI has administrato
 
 On native SQL Server, verify the private `mssql://` `DATABASE_URL` selects the same migrated ZipTwig database as the server before reporting or exporting. If the connection secret is missing, stop rather than interpreting an empty SQLite database as zero visits. Keep the URL out of command arguments and output.
 
+On native MySQL or MariaDB, verify the private `mysql://` or `mariadb://` `DATABASE_URL` targets the same migrated ZipTwig database as the server. If the connection secret is missing, stop; keep the URL out of command arguments and report output.
+
 ## Choose the narrowest report
 
 Run `./ziptwig help short-url:visits` or substitute the relevant command. The following arguments go after `./ziptwig`:

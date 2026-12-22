@@ -5,8 +5,7 @@ import { validateCredentials } from "./src/domain/shared/configuration";
 import { basePath } from "./src/domain/shared/deployment";
 import { trackingExclusions } from "./src/domain/visits/address";
 import { hasManagedApiKeys, managedKeyLookup } from "./src/infrastructure/bun/database/api-keys";
-import { networkDatabase } from "./src/infrastructure/bun/database/network";
-import { postgres } from "./src/infrastructure/bun/database/postgres";
+import { networkDatabase, networkDialect } from "./src/infrastructure/bun/database/network";
 import { localBinding, openDatabase } from "./src/infrastructure/bun/database/sqlite";
 import { withMaintenanceLock } from "./src/infrastructure/bun/maintenance-lock";
 import { redisQueryCache } from "./src/infrastructure/bun/query-cache";
@@ -51,9 +50,9 @@ if (command === "health") {
 let { DATABASE_URL } = Bun.env;
 if (POSTGRES_PASSWORD_FILE) {
 	if (!DATABASE_URL) throw new Error("POSTGRES_PASSWORD_FILE requires DATABASE_URL.");
-	if (DATABASE_URL.startsWith("mssql://"))
-		throw new Error("POSTGRES_PASSWORD_FILE requires PostgreSQL.");
 	const url = new URL(DATABASE_URL);
+	if (!/^postgres(?:ql)?:$/.test(url.protocol))
+		throw new Error("POSTGRES_PASSWORD_FILE requires PostgreSQL.");
 	const password = (await Bun.file(POSTGRES_PASSWORD_FILE).text()).replace(/\n+$/, "");
 	if (!password) throw new Error("Empty PostgreSQL password file.");
 	url.password = encodeURIComponent(password);
@@ -70,14 +69,22 @@ if (setup) {
 		process.exit(1);
 	}
 }
-if (command === "migrate:pg" || command === "migrate:mssql") {
-	const mssql = command === "migrate:mssql";
-	if (mssql && !DATABASE_URL?.startsWith("mssql://"))
-		throw new Error("migrate:mssql requires a SQL Server DATABASE_URL.");
-	const db = mssql ? await networkDatabase(DATABASE_URL ?? "") : postgres(DATABASE_URL ?? "", 1);
+const dialect = DATABASE_URL ? networkDialect(DATABASE_URL) : undefined;
+const migration =
+	command === "migrate:pg"
+		? { dialect: "pg", engine: "PostgreSQL" }
+		: command === "migrate:mssql"
+			? { dialect: "mssql", engine: "SQL Server" }
+			: command === "migrate:mysql"
+				? { dialect: "mysql", engine: "MySQL or MariaDB" }
+				: undefined;
+if (migration) {
+	if (!DATABASE_URL || dialect !== migration.dialect)
+		throw new Error(`${command} requires a ${migration.engine} DATABASE_URL.`);
+	const db = await networkDatabase(DATABASE_URL);
 	try {
 		await withMaintenanceLock(Bun.env, "db:schema", () => db.migrate());
-		console.info(mssql ? "SQL Server migrations applied." : "PostgreSQL migrations applied.");
+		console.info(`${dialect === "mysql" ? "MySQL" : migration.engine} migrations applied.`);
 	} finally {
 		await db.close();
 	}
@@ -89,7 +96,7 @@ if (command !== undefined) {
 }
 if (API_KEY || Bun.env.API_KEYS) validateCredentials(API_KEY);
 const hosted = Boolean(Bun.env.VERCEL || Bun.env.AWS_LAMBDA_FUNCTION_NAME || Bun.env.K_SERVICE);
-if (hosted && !DATABASE_URL?.match(/^postgres(?:ql)?:\/\//))
+if (hosted && dialect !== "pg")
 	throw new Error("Serverless instances require a durable PostgreSQL DATABASE_URL.");
 const origin = new URL(DEFAULT_ORIGIN || `http://127.0.0.1:${port}`);
 if (
@@ -108,16 +115,14 @@ const DISABLE_TRACKING_FROM = Bun.env.DISABLE_TRACKING_FROM
 	: undefined;
 const geoIp = await serverGeoIp(Bun.env);
 if (!DATABASE_URL && !SQLITE_PATH) await Bun.write(".local/.gitignore", "*\n");
+const poolSizes = {
+	pg: Bun.env.PG_POOL_SIZE,
+	mssql: Bun.env.MSSQL_POOL_SIZE,
+	mysql: Bun.env.MYSQL_POOL_SIZE,
+};
 const DB = DATABASE_URL
-	? (
-			await networkDatabase(
-				DATABASE_URL,
-				Number(
-					(DATABASE_URL.startsWith("mssql://") ? Bun.env.MSSQL_POOL_SIZE : Bun.env.PG_POOL_SIZE) ||
-						(hosted ? 2 : 8),
-				),
-			)
-		).store
+	? (await networkDatabase(DATABASE_URL, Number((dialect && poolSizes[dialect]) || (hosted ? 2 : 8))))
+			.store
 	: localBinding(openDatabase(SQLITE_PATH || ".local/ziptwig.sqlite"));
 if (!API_KEY && !(await hasManagedApiKeys(DB))) validateCredentials(API_KEY);
 const env = {

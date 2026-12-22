@@ -4,13 +4,13 @@ description: Import Shlink short URLs and visits, then transfer domain redirects
 
 # Migrate from Shlink
 
-Use the [standalone CLI](/cli/) to copy data into a separate ZipTwig SQLite, PostgreSQL or SQL Server database. The basic import reads Shlink’s HTTP API. The optional credential transfer also reads the Shlink database. It targets the **Shlink 5.2.1** schema. The CLI cannot write directly to a Workers D1 binding.
+Use the [standalone CLI](/cli/) to copy data into a separate ZipTwig database on SQLite, PostgreSQL, SQL Server, MySQL or MariaDB. The basic import reads Shlink’s HTTP API. The optional credential transfer also reads the Shlink database. It targets the **Shlink 5.2.1** schema. The CLI cannot write directly to a Workers D1 binding.
 
 ## Prepare a destination
 
 1. Back up both installations. Rehearse on an empty ZipTwig database before routing traffic to it. Use one Shlink source per destination: the importer identifies links by source type, original code and domain, not by server URL.
 2. Set `DEFAULT_ORIGIN` to the public short-link origin. Match `BASE_PATH`, `TIMEZONE` and [redirect settings](/deploy/configuration#short-codes-and-redirects) to your deployment. The importer keeps `/` in Shlink short codes. Set `MULTI_SEGMENT_SLUGS_ENABLED=true` on the **ZipTwig server** before testing any imported multi-segment links; setting it only in the importer's shell does not change the running server.
-3. Pass `--sqlite-path` or `DATABASE_URL` for the **ZipTwig destination only**. For [PostgreSQL](/deploy/#postgresql-migrations) or [SQL Server](/deploy/#sql-server-migrations), apply the schema first. Keep `DATABASE_URL` in the private environment or a protected environment file loaded by your process manager, never on the command line. The Shlink source credentials are separate.
+3. Pass `--sqlite-path` or set `DATABASE_URL` for the **ZipTwig destination only**. For [PostgreSQL](/deploy/#postgresql-migrations), [SQL Server](/deploy/#sql-server-migrations) or [MySQL and MariaDB](/deploy/#mysql-and-mariadb-migrations), apply the schema first. Keep `DATABASE_URL` in the private environment or a protected environment file loaded by your process manager, never on the command line. The Shlink source credentials are separate.
 4. Pause writes and traffic to Shlink during the final copy. Keep the destination private until you verify permissions. Don’t change keys, redirects or links on either side while the import runs.
 
 ## Import links and visits

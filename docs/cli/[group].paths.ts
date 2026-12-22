@@ -3,8 +3,8 @@ import type { Definition, Option } from '../../src/adapters/cli/console/argument
 
 const guide: Record<string, { title: string; intro: string }> = {
   _global: { title: 'Console and global options', intro: 'Discover commands, inspect usage or generate Bash, Fish and Zsh completion scripts.' },
-  'api-key': { title: 'API keys', intro: 'Manage credentials stored in SQLite, PostgreSQL or SQL Server. These commands do not change environment keys. See [key roles and rotation](/guide/security#use-scoped-api-keys).' },
-  db: { title: 'Database maintenance', intro: 'These hidden commands initialize or migrate the ZipTwig schema. They do not provision a database server, import another shortener, or operate on D1. See [deployment and migrations](/deploy/#postgresql-migrations).' },
+  'api-key': { title: 'API keys', intro: 'Manage credentials stored in SQLite, PostgreSQL, SQL Server, MySQL or MariaDB. These commands do not change environment keys. See [key roles and rotation](/guide/security#use-scoped-api-keys).' },
+  db: { title: 'Database maintenance', intro: 'These hidden commands initialize or migrate the ZipTwig schema. They do not provision a database service, import another shortener, or operate on D1. See [deployment and migrations](/deploy/).' },
   domain: { title: 'Domains', intro: 'Inspect short domains, configure fallback destinations and report on visits. Manage DNS, TLS and ingress independently.' },
   'env-var': { title: 'Environment inspection', intro: 'Inspect values recognized by the Shlink-compatible console. Use the [ZipTwig configuration reference](/deploy/configuration) to set up the server.' },
   integration: { title: 'Integrations', intro: 'Send a selected range of stored visits to Matomo. This is a manual transfer, not live tracking.' },
@@ -23,8 +23,8 @@ const notes: Record<string, string> = {
   'api-key:disable': 'Supply the managed key name, not the credential itself. An interactive run can prompt for the name.',
   'api-key:delete': 'Deletion revokes the key but does not delete its links. Reusing the deleted name does not give a new key access to its links.',
   'api-key:rename': 'Renaming changes the display name but preserves the secret and ownership of existing links.',
-  'db:create': 'Creates or initializes schema objects inside the selected ZipTwig database. Create the PostgreSQL or SQL Server database itself through your provider or database administration tools first.',
-  'db:migrate': 'For PostgreSQL, the [deployment workflow](/deploy/#postgresql-migrations) uses `./ziptwig migrate:pg` with a migration role. For [SQL Server](/deploy/#sql-server-migrations), use `./ziptwig migrate:mssql`. SQLite also applies its migrations when opened.',
+  'db:create': 'Creates or initializes schema objects inside the selected ZipTwig database. For a database server, provision the database itself first.',
+  'db:migrate': 'For native server databases use a migration role: `./ziptwig migrate:pg` for [PostgreSQL](/deploy/#postgresql-migrations), `./ziptwig migrate:mssql` for [SQL Server](/deploy/#sql-server-migrations) or `./ziptwig migrate:mysql` for [MySQL and MariaDB](/deploy/#mysql-and-mariadb-migrations). SQLite also applies its migrations when opened.',
   'domain:redirects': 'This is an interactive editor. For automation, use the [domain redirect API](/api/domains#operation-setDomainRedirects). Supply the hostname, not a URL.',
   'env-var:read': 'The recognized names and defaults follow the pinned Shlink console, not all ZipTwig runtime settings. The command can print secrets. Do not copy its output into logs or support requests.',
   'integration:matomo:send-visits': 'Set the [Matomo CLI variables](/deploy/configuration#maintenance-commands). Review the date range and Matomo destination before confirming the transfer. Repeating an overlapping range sends the same visits again. Check the printed summary for failures.',

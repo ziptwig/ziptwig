@@ -79,6 +79,20 @@ ZIPTWIG_QUERY_CACHE_INTEGRATION=valkey bun --no-env-file test test/e2e/deploymen
 
 Use a disposable SQL Server 2022 Developer instance bound only to `127.0.0.1`. Export the mapped port as `ZIPTWIG_MSSQL_TEST_PORT` and the disposable `sa` password as `ZIPTWIG_MSSQL_TEST_PASSWORD`. Run `bun --no-env-file test ./test/integration/database/sqlserver.test.ts`. Each integration case creates and drops a separate database. Without either variable, only the configuration check runs. Remove the instance and unset both variables afterwards.
 
+This is a native storage integration test, not part of the Shlink comparison below. For manual checks, follow the [SQL Server deployment guide](docs/deploy/index.md#sql-server-migrations) with a disposable ZipTwig database, not the operator’s database.
+
+## Test MySQL and MariaDB storage
+
+With a local Docker socket and the pinned Bun version, pull the two images pinned in `test/e2e/deployment/mysql.test.ts`:
+
+```sh
+docker pull mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+docker pull mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+bun run test:mysql
+```
+
+This opt-in test builds the executable and starts disposable databases on random loopback ports. It uses generated credentials, not your `DATABASE_URL`. It checks installation, restart, scoped access, concurrent redirects, reports and import replay, then removes the containers. It is separate from the Shlink comparison.
+
 ## Compare with Shlink
 
 Use a local Docker socket, Docker Compose v2.24.4 or newer and disposable data. The comparison harness uses the exact PostgreSQL image pinned in the Compose override. Pull both images before starting the database matrix:

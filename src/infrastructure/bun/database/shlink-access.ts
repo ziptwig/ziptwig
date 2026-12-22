@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { Database } from "../../database/connection";
+import type { Database, MysqlSession } from "../../database/connection";
 import type { ShlinkKey, ShlinkOwner } from "./shlink-source";
 
 // Only an exact replay may reuse a key. Any other name/hash collision must fail the
@@ -61,23 +61,65 @@ function assignOwners(batch: SQL[], keys: ShlinkKey[], owners: ShlinkOwner[], ms
 		);
 }
 
-export async function importShlinkAccess(db: Database, keys: ShlinkKey[], owners: ShlinkOwner[]) {
-	const batch: SQL[] = [];
-	if (db.dialect === "pg") {
-		batch.push(sql`LOCK TABLE ziptwig_api_keys IN SHARE ROW EXCLUSIVE MODE`);
-		if (owners.length) batch.push(sql`LOCK TABLE links IN SHARE ROW EXCLUSIVE MODE`);
-	}
-	for (const key of keys) batch.push(insertKey(key));
-	for (const domain of new Set(keys.map((key) => key.domain))) {
+async function importMysqlAccess(tx: MysqlSession, keys: ShlinkKey[], owners: ShlinkOwner[]) {
+	const names = new Map<string, string>();
+	for (const key of keys) {
+		const { name, hash, domain, expiresAt } = key;
+		names.set(key.id, name);
+		const enabled = Number(key.enabled);
+		const authorOnly = Number(key.authorOnly);
+		const noOrphanVisits = Number(key.noOrphanVisits);
+		const replay =
+			await tx.first(sql`SELECT 1 FROM ziptwig_api_keys WHERE name = ${name} AND key_hash = ${hash}
+			AND enabled = ${enabled} AND expires_at <=> ${expiresAt} AND author_only = ${authorOnly}
+			AND domain <=> ${domain} AND no_orphan_visits = ${noOrphanVisits}`);
+		if (!replay)
+			await tx.execute(sql`INSERT INTO ziptwig_api_keys
+			(name, key_id, key_hash, enabled, expires_at, author_only, domain, no_orphan_visits)
+			VALUES (${name}, ${crypto.randomUUID()}, ${hash}, ${enabled}, ${expiresAt}, ${authorOnly}, ${domain}, ${noOrphanVisits})`);
 		if (domain !== null)
-			batch.push(
-				db.dialect === "mssql"
-					? sql`INSERT INTO domains (domain) SELECT ${domain} WHERE NOT EXISTS (SELECT 1 FROM domains WHERE domain = ${domain})`
-					: sql`INSERT INTO domains (domain) VALUES (${domain}) ON CONFLICT DO NOTHING`,
+			await tx.execute(
+				sql`INSERT INTO domains (domain) VALUES (${domain}) ON DUPLICATE KEY UPDATE domain = domain`,
 			);
 	}
-	if (owners.length) assignOwners(batch, keys, owners, db.dialect === "mssql");
+	for (let start = 0; start < owners.length; start += 500) {
+		const incoming = owners
+			.slice(start, start + 500)
+			.map(({ code, domain, longUrl, keyId }) => [code, domain ?? "", longUrl, names.get(keyId)]);
+		// With CLIENT_FOUND_ROWS an exact replay counts as a match, but a missing or
+		// differently owned link fails the whole transaction, including key creation.
+		const assigned =
+			await tx.execute(sql`UPDATE links l JOIN JSON_TABLE(${JSON.stringify(incoming)}, '$[*]' COLUMNS(
+			code LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PATH '$[0]',
+			domain LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PATH '$[1]',
+			url LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PATH '$[2]',
+			name LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PATH '$[3]'
+		)) i ON l.import_source = 'shlink' AND l.import_digest = UNHEX(SHA2(i.code, 256))
+			AND l.import_code = i.code AND l.domain = i.domain AND l.long_url = i.url
+		JOIN ziptwig_api_keys k ON k.name = i.name SET l.managed_api_key_id = k.key_id
+		WHERE l.api_key_name IS NULL AND (l.managed_api_key_id IS NULL OR l.managed_api_key_id = k.key_id)`);
+		if (assigned !== incoming.length) throw new Error("Unmatched Shlink author.");
+	}
+}
+
+export async function importShlinkAccess(db: Database, keys: ShlinkKey[], owners: ShlinkOwner[]) {
 	try {
+		if (db.dialect === "mysql") return await db.transaction((tx) => importMysqlAccess(tx, keys, owners));
+		const batch: SQL[] = [];
+		if (db.dialect === "pg") {
+			batch.push(sql`LOCK TABLE ziptwig_api_keys IN SHARE ROW EXCLUSIVE MODE`);
+			if (owners.length) batch.push(sql`LOCK TABLE links IN SHARE ROW EXCLUSIVE MODE`);
+		}
+		for (const key of keys) batch.push(insertKey(key));
+		for (const domain of new Set(keys.map((key) => key.domain))) {
+			if (domain !== null)
+				batch.push(
+					db.dialect === "mssql"
+						? sql`INSERT INTO domains (domain) SELECT ${domain} WHERE NOT EXISTS (SELECT 1 FROM domains WHERE domain = ${domain})`
+						: sql`INSERT INTO domains (domain) VALUES (${domain}) ON CONFLICT DO NOTHING`,
+				);
+		}
+		if (owners.length) assignOwners(batch, keys, owners, db.dialect === "mssql");
 		await db.batch(batch);
 	} catch {
 		// Driver messages can include bound key hashes. Never pass them to the console.

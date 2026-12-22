@@ -11,6 +11,7 @@ Choose storage first. Links, domains, redirect rules, tags and visit history liv
 | Standalone or [containers](/deploy/containers) | SQLite on a persistent local disk or named volume | One application instance on one host. No separate database server. |
 | Standalone or containers | PostgreSQL | Multiple application instances need a shared database, or you already operate PostgreSQL. |
 | Standalone or containers | [Microsoft SQL Server 2022](#sql-server-migrations) | You already operate SQL Server and want the native server and CLI to share a database. |
+| Standalone or containers | [MySQL 8.4 or MariaDB 11.8](#mysql-and-mariadb-migrations) | You already operate one of these engines and want to share a database across instances. |
 | [Cloudflare Workers](/deploy/cloud#cloudflare-workers-and-d1) | D1 | You want a managed Worker and database without a separate application server. |
 | [AWS Lambda](/deploy/cloud#aws-lambda) or [Vercel](/deploy/cloud#vercel) | External PostgreSQL | You want hosted compute and a database that persists across function instances. SQLite is not a fallback. |
 
@@ -71,6 +72,22 @@ The command applies pending migrations in a transaction. From a source checkout,
 
 The native server defaults to eight connections per process. To set a different maximum, start it with a flag such as `./ziptwig --mssql-pool-size=4`. Budget for each replica, concurrent CLI commands and migrations.
 
+### MySQL and MariaDB migrations
+
+For a standalone executable or container, provision a dedicated database on MySQL 8.4 or MariaDB 11.8 with InnoDB. Inject `DATABASE_URL` from your secret manager or a protected environment file loaded by your process manager. Do not pass it on the command line. Use `mysql://USER:PASSWORD@db.example.org:3306/ziptwig?sslmode=verify-full` or the same URL with `mariadb://`. Percent-encode credentials, use a trusted CA and keep certificate verification enabled. For a trusted local MySQL test without TLS, `allowPublicKeyRetrieval=true` permits authentication on `127.0.0.1` or `[::1]` only. Do not use it over a network.
+
+Before starting the server or upgrading, pause writers and take a consistent snapshot that includes triggers. Run the following command with a migration account that can create tables, indexes, foreign keys and triggers and read and write the schema:
+
+```sh
+./ziptwig migrate:mysql
+```
+
+From source, use `bun run migrate:mysql`. MySQL with binary logging may require a database administrator to install triggers. Keep the trigger definer account and its privileges in place. Do not give the running server administrative privileges. Use a separate account with `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the ZipTwig database for the server and ordinary CLI commands.
+
+The native server defaults to eight connections per process. To set a different maximum, start it with a flag such as `./ziptwig --mysql-pool-size=4`. Budget for each replica, concurrent CLI commands and migrations.
+
+Unlike PostgreSQL, these engines commit schema changes as they run. If installation stops, correct the error and rerun the same migration before serving traffic. To roll back, restore the snapshot and trigger definers to a separate database and use the matching application version. Verify `/rest/health` and a tracked redirect before switching traffic. The migration does not copy data or upgrade the database engine.
+
 ## Configure ingress and check readiness
 
 Terminate HTTPS at the ingress and keep the origin listener private. Allowlist the short-link hostnames you serve and preserve the original host, path, and query string. `DEFAULT_ORIGIN` must not contain a path; use `BASE_PATH=/go` to mount the entire app at `/go` and forward that prefix unchanged. Route each additional short domain to the same deployment: setting a domain through the API does not provision DNS or TLS.
@@ -83,11 +100,11 @@ Request `/rest/health` (or `/go/rest/health` with the mount). Expect HTTP `200` 
 
 A schema migration is not a data migration. Changing `DATABASE_URL`, `SQLITE_PATH`, a Compose override, or a D1 binding changes where ZipTwig reads and writes; none copies data. Never attach ZipTwig directly to a Shlink database.
 
-For a same-backend move, restore a consistent database backup to separate storage. For a Shlink move, follow [Migrate from Shlink](/guide/migration) to choose which data to copy into SQLite, PostgreSQL or SQL Server. Without the native CLI, you can recreate links through the [HTTP API](/api/) with explicit slugs, domains, tags, and rules; link creation does not import historical visits or counters. Check author scopes, URL paths, and visit limits before switching traffic.
+For a same-backend move, restore a consistent database backup to separate storage. For a Shlink move, follow [Migrate from Shlink](/guide/migration) to choose which data to copy into the new ZipTwig database. Without the native CLI, you can recreate links through the [HTTP API](/api/) with explicit slugs, domains, tags, and rules; link creation does not import historical visits or counters. Check author scopes, URL paths, and visit limits before switching traffic.
 
 ## Back up and roll back
 
 1. Record the current binary or image version, database target, runtime settings, and ingress routes. Store secret references separately from that record. Before changing the schema, make a dated backup and protect it as sensitive data.
-2. For SQLite, use the [online backup API](https://www.sqlite.org/backup.html), or close every database connection and copy the database together with any remaining `-wal` file. Do not copy only a running database's main file. For PostgreSQL, take a provider snapshot or use [`pg_dump`](https://www.postgresql.org/docs/19/app-pgdump.html); keep cluster roles and grants in the recovery plan. For SQL Server, take a full database backup and retain the logins and grants needed to restore access. For D1, see [cloud recovery](/deploy/cloud#d1-backup-and-rollback).
+2. For SQLite, use the [online backup API](https://www.sqlite.org/backup.html), or close every database connection and copy the database together with any remaining `-wal` file. Do not copy only a running database's main file. For PostgreSQL, take a provider snapshot or use [`pg_dump`](https://www.postgresql.org/docs/19/app-pgdump.html); keep cluster roles and grants in the recovery plan. For SQL Server, take a full database backup and retain the logins and grants needed to restore access. For MySQL or MariaDB, take a consistent snapshot that includes triggers and preserve the trigger definers. For D1, see [cloud recovery](/deploy/cloud#d1-backup-and-rollback).
 3. Restore into separate storage before cutover. Check health, representative links and rules, and report totals with restricted access. For a database move, quiesce writes before the final transfer: tracked redirects write too, so pausing only management API writes is not enough. Keep the source database intact and switch traffic only after validation.
 4. If the schema is still compatible, roll back the application artifact and routing without reverting data. If it is not, restore the pre-change backup into separate storage and point the old application at that copy. Retain the post-change database and account for writes made after the backup before reopening traffic. Rolling back code does not rewind the database.

@@ -17,6 +17,7 @@ export async function expiredConsoleLinks(db: Database, evaluateMaxVisits: boole
 		const row = await db.first<{ n: number }>(sql`SELECT count(*) AS n FROM links WHERE ${condition}`);
 		return Number(row?.n ?? 0);
 	}
+	if (db.dialect === "mysql") return db.execute(sql`DELETE FROM links WHERE ${condition}`);
 	const [count] = await db.batch<{ n: number }>(
 		[sql`SELECT count(*) AS n FROM links WHERE ${condition}`, sql`DELETE FROM links WHERE ${condition}`],
 		"write",

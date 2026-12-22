@@ -55,6 +55,7 @@ The CLI opens **ZipTwig's own database directly**. It does not connect through t
 - **SQLite:** Run in the same working directory as the server or pass `--sqlite-path` with the same absolute path. Without either an explicit path or `DATABASE_URL`, the CLI opens or creates `.local/ziptwig.sqlite` in the current directory.
 - **PostgreSQL:** Provision the database and [apply the schema](/deploy/#postgresql-migrations) first. Export the same `DATABASE_URL` as the application. For Lambda or Vercel deployments, run the CLI from a trusted host that can reach the PostgreSQL database.
 - **SQL Server:** [Apply the schema](/deploy/#sql-server-migrations) first. Use the same `mssql://` database as the native server for everyday commands. Supply `DATABASE_URL` through a private environment or protected environment file loaded by your process manager, never as an argument.
+- **MySQL or MariaDB:** [Apply the schema](/deploy/#mysql-and-mariadb-migrations) first. Use the same `mysql://` or `mariadb://` database as the native server and protect `DATABASE_URL` the same way.
 - **Docker Compose:** Run `docker compose exec app /usr/local/bin/ziptwig list`. For PostgreSQL use the same Compose files and project name that started the stack. The image contains the executable but no shell or Bun CLI.
 - **Cloudflare Workers and D1:** The standalone CLI cannot open a D1 binding. Use the [HTTP API](/api/) for supported remote operations and the [D1 tooling](/deploy/cloud#cloudflare-workers-and-d1) for schema changes. The HTTP API does not expose every management command.
 
@@ -86,11 +87,12 @@ These are not part of the Shlink command catalog and do not appear in `list`.
 | `./ziptwig health` | Check the local listener at `127.0.0.1` using `PORT` and `BASE_PATH`. Exits successfully only for a successful health response. |
 | `./ziptwig migrate:pg` | [Apply schema migrations](/deploy/#postgresql-migrations) to the PostgreSQL database selected by `DATABASE_URL`. This does not copy data. |
 | `./ziptwig migrate:mssql` | [Apply schema migrations](/deploy/#sql-server-migrations) to the SQL Server database selected by `DATABASE_URL`. This does not copy data. |
+| `./ziptwig migrate:mysql` | [Apply schema migrations](/deploy/#mysql-and-mariadb-migrations) to the MySQL or MariaDB database selected by `DATABASE_URL`. This does not copy data. |
 | `./ziptwig installer` | Show the native installation and configuration commands. |
 
 ### Interactive setup
 
-The installer supports SQLite and PostgreSQL only. For SQL Server, use `migrate:mssql` instead.
+The installer supports SQLite and PostgreSQL only. Use `migrate:mssql` for SQL Server or `migrate:mysql` for MySQL and MariaDB.
 
 Choose a new file in a private directory outside the web root and source tree. The wizard asks for the public origin, SQLite file or PostgreSQL connection, tracking preference and time zone. For PostgreSQL, provision an empty database and export `DATABASE_URL` securely before starting. The wizard never asks you to paste secrets into a visible prompt.
 

@@ -46,7 +46,7 @@ The override removes the SQLite mount. It provides the password to PostgreSQL, t
 
 The base Compose file explicitly clears `DATABASE_URL`; setting it in `.env.runtime` does not select external PostgreSQL. The supplied override selects its own `postgres` service. To use external PostgreSQL with containers, configure a `DATABASE_URL` for the HTTP image in your own container configuration and [run the migration](/deploy/#postgresql-migrations) from a trusted host first.
 
-For [SQL Server](/deploy/#sql-server-migrations), use your own container configuration rather than either supplied Compose setup. Inject `DATABASE_URL` as a secret in the container environment and apply the SQL Server migration before starting the app.
+For [SQL Server](/deploy/#sql-server-migrations) or [MySQL or MariaDB](/deploy/#mysql-and-mariadb-migrations), use your own container configuration rather than either supplied Compose setup. Inject `DATABASE_URL` as a secret in the container environment and apply the matching schema migration before starting the app.
 
 ## Upgrade from PostgreSQL 18
 

@@ -15,12 +15,15 @@ interface Target {
 	domain: string;
 }
 
+function importedLinkQuery(db: Database, identity: ImportIdentity) {
+	const digest =
+		db.dialect === "mysql" ? sql` AND import_digest = UNHEX(SHA2(${identity.code}, 256))` : sql.empty();
+	return sql`SELECT id, domain FROM links WHERE import_source = ${identity.source}
+		AND import_code = ${identity.code} AND domain = ${identity.domain}${digest}`;
+}
+
 export function findImportedLink(db: Database, identity: ImportIdentity) {
-	return db.first<Target>(sql`
-		SELECT id, domain FROM links
-		WHERE import_source = ${identity.source} AND import_code = ${identity.code}
-		  AND domain = ${identity.domain}
-	`);
+	return db.first<Target>(importedLinkQuery(db, identity));
 }
 
 interface ImportedLink {
@@ -46,17 +49,34 @@ export async function insertImportedLink(db: Database, identity: ImportIdentity,
 			${link.code}, ${identity.domain}, ${link.longUrl}, ${link.created}, ${JSON.stringify(link.tags)},
 			${link.title}, ${link.validSince}, ${link.validUntil}, ${link.maxVisits},
 			${Number(link.crawlable)}, ${Number(link.forwardQuery)}, ${link.rules}, ${identity.source}, ${identity.code}
-  `;
-	const existingQuery = sql`SELECT id, domain FROM links WHERE import_source = ${identity.source}
-  AND import_code = ${identity.code} AND domain = ${identity.domain}`;
+	`;
+	const lookup = importedLinkQuery(db, identity);
+	if (db.dialect === "mysql") {
+		return db.transaction(async (tx) => {
+			const existing = await tx.first<Target>(lookup);
+			if (existing) return { target: existing, created: false };
+			if (
+				await tx.first(
+					sql`SELECT 1 FROM links WHERE domain = ${identity.domain} AND ${exactCode(db, link.code)}`,
+				)
+			)
+				return null;
+			await tx.execute(sql`${into} VALUES (${values})`);
+			const target = await tx.first<Target>(
+				sql`SELECT id, domain FROM links WHERE id = LAST_INSERT_ID()`,
+			);
+			if (!target) throw new Error("Missing imported link.");
+			return { target, created: true };
+		});
+	}
 	const insert =
 		db.dialect === "mssql"
 			? sql`${into} SELECT ${values}
-  WHERE NOT EXISTS (${existingQuery}) AND NOT EXISTS (
-   SELECT 1 FROM links WHERE domain = ${identity.domain} AND ${exactCode(db, sql`${link.code}`)})
+  WHERE NOT EXISTS (${lookup}) AND NOT EXISTS (
+   SELECT 1 FROM links WHERE domain = ${identity.domain} AND ${exactCode(db, link.code)})
   ; SELECT id, domain FROM links WHERE id = SCOPE_IDENTITY()`
 			: sql`${into} VALUES (${values}) ON CONFLICT DO NOTHING RETURNING id, domain`;
-	const [[created], [existing]] = await db.batch<Target>([insert, existingQuery]);
+	const [[created], [existing]] = await db.batch<Target>([insert, lookup]);
 	if (created) return { target: created, created: true };
 	return existing ? { target: existing, created: false } : null;
 }
@@ -107,11 +127,37 @@ export async function importHistory(
 	let previous = "";
 	let ordinal = 0;
 	const batch: SQL[] = [];
+	const checkpoints: { timestamp: string; ordinal: number }[] = [];
 	let imported = 0;
 	async function flush() {
 		if (!batch.length) return;
 		// Shlink returns newest first with second precision. The stream reverses that order;
 		// resume after the last imported second AND its already stored occurrences.
+		if (db.dialect === "mysql") {
+			imported += await db.transaction(async (tx) => {
+				const last = await tx.first<{
+					visited_at: string;
+					import_token: string;
+				}>(sql`SELECT visited_at, import_token FROM visits
+					WHERE ${scope} AND import_token IS NOT NULL ORDER BY id DESC LIMIT 1`);
+				let start = 0;
+				if (last && last.import_token !== token) {
+					const count = await tx.first<{ n: number }>(sql`SELECT count(*) AS n FROM visits WHERE ${scope}
+						AND import_token IS NOT NULL AND visited_at = ${last.visited_at}`);
+					start = checkpoints.findIndex(
+						({ timestamp, ordinal }) =>
+							timestamp > last.visited_at ||
+							(timestamp === last.visited_at && ordinal > Number(count?.n)),
+					);
+					if (start < 0) return 0;
+				}
+				return tx.execute(sql`INSERT INTO visits(link_id, domain, type, visited_at, referer, user_agent, location,
+					potential_bot, visited_url, redirect_url, import_token) VALUES ${sql.join(start ? batch.slice(start) : batch, sql`, `)}`);
+			});
+			checkpoints.length = 0;
+			batch.length = 0;
+			return;
+		}
 		const mssql = db.dialect === "mssql";
 		const values = sql`VALUES ${sql.join(batch, sql`, `)}`;
 		const [inserted] = await db.batch([
@@ -154,9 +200,16 @@ export async function importHistory(
 		const timestamp = iso(new Date(date));
 		ordinal = timestamp === previous ? ordinal + 1 : 1;
 		previous = timestamp;
-		batch.push(sql`(CAST(${batch.length} AS INTEGER), CAST(${ordinal} AS INTEGER), ${domain}, ${type},
-			${timestamp}, ${String(v.referer ?? "")}, ${userAgent},
-			${visitLocation(v.visitLocation)}, CAST(${Number(bot)} AS INTEGER), ${url}, ${redirect})`);
+		const details = sql`${domain}, ${type}, ${timestamp}, ${String(v.referer ?? "")}, ${userAgent}, ${visitLocation(v.visitLocation)}`;
+		if (db.dialect === "mysql") {
+			checkpoints.push({ timestamp, ordinal });
+			batch.push(
+				sql`(${target?.id ?? null}, ${details}, ${Number(bot)}, ${url}, ${redirect}, ${token})`,
+			);
+		} else {
+			batch.push(sql`(CAST(${batch.length} AS INTEGER), CAST(${ordinal} AS INTEGER), ${details},
+				CAST(${Number(bot)} AS INTEGER), ${url}, ${redirect})`);
+		}
 		if (batch.length === 10) await flush();
 	}
 	await flush();
