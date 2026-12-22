@@ -16,6 +16,8 @@ Group policies and use cases by feature inside `domain` and `application`. Keep 
 
 Use Commander for option parsing, cli-table3 for terminal layout and the CSV libraries for streamed imports and escaped exports. Keep Symfony-specific aliases and the pinned command descriptions at the console boundary. Use Drizzle migration history with legacy adoption, not a provider CLI. Health reports the package version and a separate Shlink version. Compare each product’s identity before comparing shared response fields.
 
+Use the project homepage, `https://ziptwig.org`, for health links and as the origin of each problem type. Keep the error paths stable. Verify the absolute URLs independently in the HTTP tests and check the corresponding pages in the documentation build.
+
 ## Risks and trade-offs
 
 Incorrect command parsing can cause unintended writes. Reject unknown input and test changes with disposable databases. Compare command behavior with the pinned release before claiming equivalence.

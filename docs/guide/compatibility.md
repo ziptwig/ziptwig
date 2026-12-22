@@ -9,7 +9,7 @@ ZipTwig targets the **HTTP API of [Shlink 5.2.1](https://github.com/getshlink/sh
 ::: warning Keep the databases separate
 Use the [native CLI](/cli/) with ZipTwig's own database. Never point it at a Shlink database. [Plan the Shlink data transfer](/guide/migration) separately from the client switch.
 
-Check how your client detects features. ZipTwig reports its own `version` in the health response, with the supported Shlink version in `shlinkVersion`. Clients that only read `version` may disable features. Problem types use `https://ziptwig.dev/api/error/` rather than Shlink’s host.
+Check how your client detects features. ZipTwig reports its own `version` in the health response, with the supported Shlink version in `shlinkVersion`. Clients that only read `version` may disable features. Problem types use `https://ziptwig.org/api/error/` rather than Shlink’s host.
 :::
 
 ## Run management commands
@@ -48,4 +48,4 @@ Renaming a console-managed API key preserves its links. If you delete the key an
 
 The local comparison checks SQLite, local Workers D1, and PostgreSQL against Shlink. It matches title and deletion settings for like-for-like checks and tests stock defaults separately. Operation coverage does not guarantee identical behavior for all inputs, concurrent workloads, provider data, or hosted environments.
 
-Test your own client, permissions, routing, and storage before moving traffic. A reachable database is not enough for readiness: [check that the default domain is usable](/deploy/#configure-ingress-and-check-readiness). See the [exception register](https://github.com/rafalopilowski1/ziptwig/blob/main/contract/exceptions.json) for deliberate differences and [CONTRIBUTING.md](https://github.com/rafalopilowski1/ziptwig/blob/main/CONTRIBUTING.md) to run the comparison.
+Test your own client, permissions, routing, and storage before moving traffic. A reachable database is not enough for readiness: [check that the default domain is usable](/deploy/#configure-ingress-and-check-readiness). See the [exception register](https://github.com/ziptwig/ziptwig/blob/main/contract/exceptions.json) for deliberate differences and [the contributor guide](https://github.com/ziptwig/ziptwig/blob/main/CONTRIBUTING.md#compare-with-shlink) to run the comparison.

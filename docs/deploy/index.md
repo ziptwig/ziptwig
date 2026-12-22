@@ -49,6 +49,8 @@ To use PostgreSQL, inject `DATABASE_URL` for a dedicated ZipTwig database. For r
 
 From a source checkout with dependencies installed, `bun run migrate:pg` runs the same migration. It is transactional and safe to replay. It initializes or upgrades the ZipTwig schema; it does not transfer records from another database. Keep schema privileges with the migration role where possible and give the runtime role only the access it needs. `PG_POOL_SIZE` defaults to 8 per standalone process and 2 per hosted instance. Budget against the maximum number of instances, leaving room for migrations and other clients.
 
+A PostgreSQL major-version upgrade is a separate operation. For the bundled Compose setup, see [Upgrade from PostgreSQL 18](/deploy/containers#upgrade-from-postgresql-18).
+
 ## Configure ingress and check readiness
 
 Terminate HTTPS at the ingress and keep the origin listener private. Allowlist the short-link hostnames you serve and preserve the original host, path, and query string. `DEFAULT_ORIGIN` must not contain a path; use `BASE_PATH=/go` to mount the entire app at `/go` and forward that prefix unchanged. Route each additional short domain to the same deployment: setting a domain through the API does not provision DNS or TLS.
@@ -66,6 +68,6 @@ For a same-backend move, restore a consistent database backup to separate storag
 ## Back up and roll back
 
 1. Record the current binary or image version, database target, runtime settings, and ingress routes. Store secret references separately from that record. Before changing the schema, make a dated backup and protect it as sensitive data.
-2. For SQLite, use the [online backup API](https://www.sqlite.org/backup.html), or close every database connection and copy the database together with any remaining `-wal` file. Do not copy only a running database's main file. For PostgreSQL, take a provider snapshot or use [`pg_dump`](https://www.postgresql.org/docs/18/app-pgdump.html); keep cluster roles and grants in the recovery plan. For D1, see [cloud recovery](/deploy/cloud#d1-backup-and-rollback).
+2. For SQLite, use the [online backup API](https://www.sqlite.org/backup.html), or close every database connection and copy the database together with any remaining `-wal` file. Do not copy only a running database's main file. For PostgreSQL, take a provider snapshot or use [`pg_dump`](https://www.postgresql.org/docs/19/app-pgdump.html); keep cluster roles and grants in the recovery plan. For D1, see [cloud recovery](/deploy/cloud#d1-backup-and-rollback).
 3. Restore into separate storage before cutover. Check health, representative links and rules, and report totals with restricted access. For a database move, quiesce writes before the final transfer: tracked redirects write too, so pausing only management API writes is not enough. Keep the source database intact and switch traffic only after validation.
 4. If the schema is still compatible, roll back the application artifact and routing without reverting data. If it is not, restore the pre-change backup into separate storage and point the old application at that copy. Retain the post-change database and account for writes made after the backup before reopening traffic. Rolling back code does not rewind the database.

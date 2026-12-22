@@ -27,10 +27,23 @@ export async function withServer<T>(
 	}
 }
 
+let postgresImage: string | undefined;
+
 export async function withPostgres<T>(
 	docker: Docker,
 	fn: (container: string, password: string) => Promise<T>,
 ): Promise<T> {
+	postgresImage ??= await docker(
+		"compose",
+		"-f",
+		"compose.yaml",
+		"-f",
+		"compose.postgres.yaml",
+		"config",
+		"--no-interpolate",
+		"--images",
+		"postgres",
+	);
 	const password = crypto.randomUUID();
 	const container = await docker(
 		"run",
@@ -41,7 +54,7 @@ export async function withPostgres<T>(
 		"127.0.0.1::5432",
 		"-e",
 		`POSTGRES_PASSWORD=${password}`,
-		"postgres:18-alpine",
+		postgresImage,
 	);
 	try {
 		await docker(

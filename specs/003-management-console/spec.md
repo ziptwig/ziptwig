@@ -20,7 +20,7 @@ As an operator, I want to preserve my data during an upgrade and distinguish my 
 
 1. **Upgrade an installation** (FR-002): When a legacy database is migrated twice, its records survive and each pending migration is applied once.
 2. **Single initial migration** (FR-002): When a new database is initialized or a pre-release database completes its upgrade, the migration journal records a single baseline and replay preserves existing links, visits, domain IDs and key ownership.
-3. **Read metadata** (FR-003): When a client reads health or a problem response, the site is https://ziptwig.dev and health distinguishes the package release from Shlink 5.2.1.
+3. **Read metadata** (FR-003): When a client reads health or a problem response, the site is https://ziptwig.org and health distinguishes the package release from Shlink 5.2.1.
 4. **Look up a problem type** (FR-003): When a client follows a ZipTwig problem type URL, the documentation site provides the status, cause and corrective action at that path.
 
 ### US3 — Change one adapter in isolation (P2)

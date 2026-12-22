@@ -14,7 +14,7 @@ it.each(["/rest/health", "/rest/v1/health", "/rest/v2/health", "/rest/v3/health"
 			status: "pass",
 			version,
 			shlinkVersion: "5.2.1",
-			links: { about: "https://ziptwig.dev", project: "https://ziptwig.dev" },
+			links: { about: "https://ziptwig.org", project: "https://ziptwig.org" },
 		});
 	},
 );
@@ -42,7 +42,7 @@ it("preflights creation without allowing unauthenticated writes", async () => {
 		});
 		expect(response.status).toBe(401);
 		expect(response.headers.get("content-type")).toBe("application/problem+json");
-		expect(await response.json()).toMatchObject({ type: `https://ziptwig.dev/api/error/${slug}` });
+		expect(await response.json()).toMatchObject({ type: `https://ziptwig.org/api/error/${slug}` });
 	}
 	expect((await api("/short-urls/private")).status).toBe(404);
 });
@@ -130,7 +130,7 @@ it("returns a problem for malformed JSON and rejects unknown API versions", asyn
 	});
 	expect(await bad.json()).toMatchObject({
 		status: 400,
-		type: "https://ziptwig.dev/api/error/malformed-request-body",
+		type: "https://ziptwig.org/api/error/malformed-request-body",
 	});
 	expect((await request("/rest/v4/short-urls")).status).toBe(404);
 });
@@ -147,7 +147,7 @@ it("applies Shlink's JSON limits without accepting corrupt strings or counting q
 		const response = await send(body);
 		expect(response.status).toBe(400);
 		expect(await response.json()).toMatchObject({
-			type: "https://ziptwig.dev/api/error/malformed-request-body",
+			type: "https://ziptwig.org/api/error/malformed-request-body",
 		});
 	}
 	expect(await (await send(nested(511))).json()).toMatchObject({ invalidElements: ["longUrl"] });
@@ -170,6 +170,6 @@ it("reports an unconfigured Mercure integration to authorized clients only", asy
 	expect((await request("/rest/v3/mercure-info")).status).toBe(401);
 	expect(await (await api("/mercure-info")).json()).toMatchObject({
 		status: 501,
-		type: "https://ziptwig.dev/api/error/mercure-not-configured",
+		type: "https://ziptwig.org/api/error/mercure-not-configured",
 	});
 });

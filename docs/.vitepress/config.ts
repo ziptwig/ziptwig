@@ -16,6 +16,7 @@ export default defineConfig({
   description: 'Self-host short links on your domain with a Shlink-compatible HTTP API. Run the standalone binary, Docker image or Cloudflare Worker.',
   lang: 'en-US',
   cleanUrls: true,
+  sitemap: { hostname: 'https://ziptwig.org' },
   vite: { optimizeDeps: { include: ['@lucide/vue'] } },
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' }],
@@ -59,6 +60,7 @@ export default defineConfig({
         ...groups.map(({ title, path }) => ({ text: title, link: `/api/${path}` })),
       ] },
     ],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/ziptwig/ziptwig', ariaLabel: 'ZipTwig on GitHub' }],
     footer: {
       copyright: `<a href="/licenses#ziptwig"><strong>© ${new Date().getUTCFullYear()} ZipTwig</strong></a>. Brought to you with ${heart}<span class="visually-hidden">love</span> by <a href="https://github.com/rafalopilowski1">Rafał Opiłowski</a>.`,
     },

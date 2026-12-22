@@ -36,7 +36,7 @@ To use the published image, set `export ZIPTWIG_IMAGE="$image"` with the version
 docker compose up --no-build -d --wait
 ```
 
-**PostgreSQL 18** uses the override. Provision `POSTGRES_PASSWORD` once and retain the same value in your secret manager. For a new disposable stack, you can generate one with `export POSTGRES_PASSWORD="$(openssl rand -hex 32)"`. Inject the retained value on each subsequent operation that needs it.
+**PostgreSQL 19** uses the override. If you have an existing PostgreSQL 18 volume, [upgrade it first](#upgrade-from-postgresql-18). For a new installation, generate `POSTGRES_PASSWORD` once with `export POSTGRES_PASSWORD="$(openssl rand -hex 32)"`. Save it in your secret manager and inject the same value on subsequent runs.
 
 ```sh
 docker compose -f compose.yaml -f compose.postgres.yaml up --no-build -d --wait
@@ -45,6 +45,40 @@ docker compose -f compose.yaml -f compose.postgres.yaml up --no-build -d --wait
 The override removes the SQLite mount. It provides the password to PostgreSQL, the app, and the one-shot `migrate` service through a Compose secret file. Migration waits for PostgreSQL, and the app waits for successful migration. PostgreSQL uses the `postgres_data` named volume and does not publish a host port. Changing the environment secret alone does not rotate the password of a database already initialized on that volume.
 
 The base Compose file explicitly clears `DATABASE_URL`; setting it in `.env.runtime` does not select external PostgreSQL. The supplied override selects its own `postgres` service. To use external PostgreSQL with containers, configure a `DATABASE_URL` for the HTTP image in your own container configuration and [run the migration](/deploy/#postgresql-migrations) from a trusted host first.
+
+## Upgrade from PostgreSQL 18
+
+Changing the image tag is not a [PostgreSQL major upgrade](https://www.postgresql.org/docs/19/upgrading.html). The PostgreSQL 19 image refuses to start on the old volume. ZipTwig’s `migrate:pg` updates the application schema, not the database engine.
+
+These steps assume the supplied single-database stack. Keep the old checkout, project name, image and credentials for rollback. Use the same `API_KEY`, `POSTGRES_PASSWORD` and `DEFAULT_ORIGIN` throughout. Copy `.env.runtime` if present and reproduce any other runtime settings in the new checkout, including `BASE_PATH`. Run each step separately and stop on any error.
+
+Before downtime, prepare the new image in the **new checkout**. Pull the versioned release with `docker pull "$image"` or build locally with `docker build -t ziptwig:pg19 .` using an unused tag. Keep the old image intact. Set `BACKUP_DIR` to an absolute path on encrypted storage outside both checkouts.
+
+1. Pause traffic and stop all other writers. Record an existing link’s destination and visit count through the management API. In the **old checkout**, with the original project name, stop the app and dump the running PostgreSQL 18 database.
+
+   ```sh
+   umask 077
+   backup=$(mktemp -d "${BACKUP_DIR:?Set BACKUP_DIR}/ziptwig-backup.XXXXXXXX")
+   echo "$backup"
+   docker compose -f compose.yaml -f compose.postgres.yaml stop app
+   docker compose -f compose.yaml -f compose.postgres.yaml exec -T postgres \
+     pg_dump -U ziptwig -d ziptwig -Fc > "$backup/ziptwig.dump"
+   docker compose -f compose.yaml -f compose.postgres.yaml stop postgres
+   ```
+
+2. In the **new checkout**, in the same shell, set `export ZIPTWIG_IMAGE="$image"` for the release or `export ZIPTWIG_IMAGE=ziptwig:pg19` for the local build. Choose an unused project name to create a separate volume. Start only PostgreSQL, then restore the dump **before** starting ZipTwig.
+
+   ```sh
+   export COMPOSE_PROJECT_NAME=ziptwig-pg19
+   docker compose -f compose.yaml -f compose.postgres.yaml up -d --wait postgres
+   docker compose -f compose.yaml -f compose.postgres.yaml exec -T postgres \
+     pg_restore -U ziptwig -d ziptwig --single-transaction < "$backup/ziptwig.dump"
+   docker compose -f compose.yaml -f compose.postgres.yaml up --no-build -d --wait
+   ```
+
+3. Check health and compare the destination and visit count through the management API. Don’t follow the short link: a redirect can consume a limited visit. Keep using the new project name after cutover. Retain the encrypted dump and the old volume until you have verified your backups.
+
+To roll back **before reopening traffic**, stop the new stack with `docker compose -f compose.yaml -f compose.postgres.yaml down` (no `-v`). Return to the old checkout, restore the original project name and `ZIPTWIG_IMAGE`, and start the old stack. After traffic resumes, reconcile any new writes before switching back.
 
 ## Podman
 
@@ -78,11 +112,11 @@ Keep the same Compose project name and `-f` options when stopping, upgrading, or
     pg_dump -U ziptwig -d ziptwig -Fc > ziptwig-postgres.dump
   ```
 
-  Restore with [`pg_restore`](https://www.postgresql.org/docs/18/app-pgrestore.html) into a separate empty database before testing.
+  Restore with [`pg_restore`](https://www.postgresql.org/docs/19/app-pgrestore.html) into a separate empty database before testing.
 
 Keep SQLite archives and PostgreSQL dumps encrypted and off the container host.
 
-For an already published image, set `ZIPTWIG_IMAGE` to its full versioned reference (prefer a digest) and pull it before using `up --no-build`. Authenticate to the registry if the package is private. Do not assume a `latest` tag exists.
+Set `ZIPTWIG_IMAGE` to the full versioned reference from [ZipTwig Releases](https://github.com/ziptwig/ziptwig/releases). Prefer a digest for repeatable deployments. Pull the image before using `up --no-build`:
 
 ```sh
 # SQLite

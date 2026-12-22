@@ -213,7 +213,7 @@ export function observeResponse(id: string, status: number, type: string | undef
 		"type" in body &&
 		typeof body.type === "string"
 	) {
-		if (/^https:\/\/(?:shlink\.io|ziptwig\.dev)\/api\/error\/[\w-]+$/.test(body.type))
+		if (/^https:\/\/(?:shlink\.io|ziptwig\.org)\/api\/error\/[\w-]+$/.test(body.type))
 			selected.problems.add(`${status} ${body.type}`);
 	}
 	const { validate, violations } = selected;
@@ -279,7 +279,7 @@ export async function writeCoverage(configured: boolean) {
 		report.flatMap(({ id, responses }) =>
 			responses.flatMap(({ errors }) =>
 				errors.map(
-					(error) => `${id} ${error.replace(/https:\/\/(?:shlink\.io|ziptwig\.dev)\/api\/error\//, "")}`,
+					(error) => `${id} ${error.replace(/https:\/\/(?:shlink\.io|ziptwig\.org)\/api\/error\//, "")}`,
 				),
 			),
 		),

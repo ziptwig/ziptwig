@@ -6,7 +6,7 @@ export type Brand = "Shlink" | "ZipTwig";
 const shlinkVersion = "5.2.1";
 const healthLinks = {
 	Shlink: { about: "https://shlink.io", project: "https://github.com/shlinkio/shlink" },
-	ZipTwig: { about: "https://ziptwig.dev", project: "https://ziptwig.dev" },
+	ZipTwig: { about: "https://ziptwig.org", project: "https://ziptwig.org" },
 };
 
 export function normalizeHealth(brand: Brand, body: unknown) {

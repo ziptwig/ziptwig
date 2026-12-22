@@ -17,7 +17,7 @@ it("allows one concurrent writer for a custom slug within a domain", async () =>
 	expect(created.status).toBe(200);
 	expect(conflict.status).toBe(400);
 	expect(await conflict.json()).toMatchObject({
-		type: "https://ziptwig.dev/api/error/non-unique-slug",
+		type: "https://ziptwig.org/api/error/non-unique-slug",
 		customSlug: "sale-new-deal",
 		domain: "store.test",
 	});

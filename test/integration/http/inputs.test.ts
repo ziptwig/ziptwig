@@ -111,7 +111,7 @@ test("link list filters apply the parsed date and reject trailing text", async (
 		const invalid = await api(`${links}?endDate=${encodeURIComponent(date)}`);
 		expect(invalid.status).toBe(500);
 		expect(await invalid.json()).toMatchObject({
-			type: "https://ziptwig.dev/api/error/internal-server-error",
+			type: "https://ziptwig.org/api/error/internal-server-error",
 		});
 	}
 });
@@ -121,7 +121,7 @@ test("date parsing errors differ from mapper type errors", async () => {
 	const badDate = await create({ validSince: "not-a-date" });
 	expect(badDate.status).toBe(500);
 	expect(await badDate.json()).toMatchObject({
-		type: "https://ziptwig.dev/api/error/internal-server-error",
+		type: "https://ziptwig.org/api/error/internal-server-error",
 	});
 });
 
@@ -252,7 +252,7 @@ test("URL-encoded writes honor the media type, duplicate fields and bracketed va
 	const invalidEncoding = await request(path, { method: "POST", headers, body: "title=%E9" });
 	expect(await invalidEncoding.json()).toMatchObject({
 		status: 400,
-		type: "https://ziptwig.dev/api/error/malformed-request-body",
+		type: "https://ziptwig.org/api/error/malformed-request-body",
 	});
 });
 

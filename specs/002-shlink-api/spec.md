@@ -22,7 +22,7 @@ As a Shlink client developer, I want to use my existing requests to manage links
 As an operator, I want to run the same service on Workers with D1 or on Bun with persistent storage, without losing links or visits on restart.
 
 1. **Clean installation** (FR-006): When an operator applies the schema to an empty local database and supplies an API key, a newly created short URL redirects and a subsequent authenticated request reports that visit.
-2. **Durable deployments** (FR-006): When a process restarts with a previously migrated SQLite volume or PostgreSQL database, links and visits remain accessible, and running migrations again does not reset them.
+2. **Durable deployments** (FR-006): When a process restarts with a previously migrated SQLite volume or PostgreSQL database, links and visits remain accessible, and running migrations again does not reset them. For a PostgreSQL 18 to 19 upgrade, restore a logical backup into a fresh volume before running the schema migration. Starting 19 on the original 18 volume must not initialize an empty replacement database.
 3. **Serverless durability** (FR-006): When a Vercel or Lambda instance starts without a PostgreSQL connection string, it refuses to serve rather than accepting writes on ephemeral storage.
 4. **Safe credentials** (FR-006): When an operator supplies a production API key with surrounding whitespace, startup or deployment fails before publication because clients cannot submit the original value in a header.
 5. **Equivalent authorities** (FR-007): When a link or redirect is configured for an HTTPS host with explicit port 443, the same host without a port resolves it, while a non-default port stays distinct.

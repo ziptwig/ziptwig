@@ -9,12 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rafalopilowski1/ziptwig/actions/workflows/ci.yml"><img src="https://github.com/rafalopilowski1/ziptwig/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI and releases"></a>
+  <a href="https://github.com/ziptwig/ziptwig/actions/workflows/ci.yml"><img src="https://github.com/ziptwig/ziptwig/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI and releases"></a>
 </p>
 
 <p align="center">
+  <a href="https://ziptwig.org/">Website and docs</a> ·
   <a href="docs/guide/getting-started.md">Getting started</a> ·
-  <a href="https://github.com/rafalopilowski1/ziptwig/releases">Downloads and changelog</a> ·
+  <a href="https://github.com/ziptwig/ziptwig/releases">Downloads and changelog</a> ·
   <a href="docs/api/index.md">REST API</a> ·
   <a href="docs/cli/index.md">CLI</a> ·
   <a href="docs/guide/migration.md">Migrate from Shlink</a>
@@ -26,7 +27,7 @@ The server and CLI ship in one executable. Start with SQLite on a single host, u
 
 ## Install ZipTwig
 
-Choose **Docker** or the **standalone executable**. Neither requires Bun or a source checkout. Private downloads require GitHub access. If there isn't a release yet, [build from source](docs/deploy/index.md#build-from-source).
+Choose **Docker** or the **standalone executable**. Neither requires Bun or a source checkout. You can also [build from source](docs/deploy/index.md#build-from-source).
 
 For this local example, open Bash or Zsh and generate an administrator key. Save it somewhere private and reuse it when you restart the server.
 
@@ -37,19 +38,19 @@ export DEFAULT_ORIGIN=http://127.0.0.1:8787
 
 ### Docker
 
-[Sign in to GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry) for a private image. The Linux image supports AMD64 and ARM64.
+The [ZipTwig container image](https://github.com/ziptwig/ziptwig/pkgs/container/ziptwig) supports Linux on AMD64 and ARM64.
 
 ```sh
 docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
   -e API_KEY -e DEFAULT_ORIGIN -v ziptwig-data:/var/lib/ziptwig \
-  ghcr.io/rafalopilowski1/ziptwig:latest
+  ghcr.io/ziptwig/ziptwig:latest
 ```
 
 The named volume keeps your links when you replace the container. For production, pin a release tag. See [Docker Compose, PostgreSQL and Podman](docs/deploy/containers.md) for other setups.
 
 ### Standalone executable
 
-Download the archive for your platform and `SHA256SUMS` from the [same release](https://github.com/rafalopilowski1/ziptwig/releases). Choose Linux with glibc or macOS, then AMD64 or ARM64. [Verify the checksum](docs/guide/getting-started.md#standalone-binary) before extracting the archive in an empty directory.
+Download the archive for your platform and `SHA256SUMS` from the [same release](https://github.com/ziptwig/ziptwig/releases). Choose Linux with glibc or macOS, then AMD64 or ARM64. [Verify the checksum](docs/guide/getting-started.md#standalone-binary) before extracting the archive in an empty directory.
 
 ```sh
 tar -xzf ziptwig-*.tar.gz

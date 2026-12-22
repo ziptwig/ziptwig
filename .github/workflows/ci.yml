@@ -117,10 +117,9 @@ jobs:
           bun run test:e2e
           bun run test:worker
           docker pull shlinkio/shlink:5.2.1@sha256:541d6ac3d3465e82588b716a48b3aa0d43ae5fec7c8b01ec78e8b185bef651f1
-          postgres=$(API_KEY="$(openssl rand -hex 32)" POSTGRES_PASSWORD="$(openssl rand -hex 32)" \
-            docker compose -f compose.yaml -f compose.postgres.yaml config --images | grep '^postgres:18-alpine@sha256:')
+          postgres=$(docker compose -f compose.yaml -f compose.postgres.yaml config --no-interpolate --images postgres)
+          [[ "$postgres" =~ ^postgres:[0-9]+-alpine@sha256:[0-9a-f]{64}$ ]]
           docker pull "$postgres"
-          docker tag "$postgres" postgres:18-alpine
           docker pull dunglas/mercure:v1.1.9@sha256:c897b2a65b8069a0fdd1c2c6b28da3fc027bf161fa32caafb07ce77514d9d30b
           docker pull docker.io/oven/bun@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
           client="$RUNNER_TEMP/shlink-web-client_4.9.1_dist.zip"
@@ -229,6 +228,7 @@ jobs:
 
   publish:
     if: >-
+      github.repository == 'ziptwig/ziptwig' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
       needs.policy.outputs.tag != ''

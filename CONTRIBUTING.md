@@ -4,9 +4,11 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md
 
 ## Set up a checkout
 
-Use Git, Bash, [Bun 1.5.0](https://bun.com/) and the committed lockfile. Run commands from the repository root.
+Use Git, Bash, [Bun 1.5.0](https://bun.com/) and the committed lockfile. Clone your fork instead if you plan to submit changes. Run subsequent commands from the repository root.
 
 ```sh
+git clone https://github.com/ziptwig/ziptwig.git
+cd ziptwig
 bun install --frozen-lockfile
 bun run build
 bun run check
@@ -54,11 +56,11 @@ The required **Merge gate** combines contribution policy, application checks and
 
 ## Compare with Shlink
 
-Use a local Docker socket and disposable data. Pull the reference and PostgreSQL images before starting the database matrix:
+Use a local Docker socket, Docker Compose v2.24.4 or newer and disposable data. The comparison harness uses the exact PostgreSQL image pinned in the Compose override. Pull both images before starting the database matrix:
 
 ```sh
 docker pull shlinkio/shlink:5.2.1@sha256:541d6ac3d3465e82588b716a48b3aa0d43ae5fec7c8b01ec78e8b185bef651f1
-docker pull postgres:18-alpine
+docker pull "$(docker compose -f compose.yaml -f compose.postgres.yaml config --no-interpolate --images postgres)"
 bun run compare
 ```
 
@@ -92,6 +94,8 @@ The first release is `v0.1.0`. After that, the highest change since the last sta
 
 Don't edit the source version or push release tags. [git-cliff](cliff.toml) generates the Conventional Changelog. CI stamps the selected version into the build workspace before testing. Only the publisher can write releases and packages. It checks that the tested revision is still the protected `main` tip. It stages four archives, `CHANGELOG.md` and `SHA256SUMS` in a draft, publishes the tested multi-architecture GHCR image, then publishes the release with notes for that version and updates `latest`.
 
-If publication fails, inspect the draft, tag and registry before retrying. GitHub Releases and GHCR are separate services. Never reuse a published version. Check package visibility separately before announcing a release.
+Only `ziptwig/ziptwig` publishes releases. If publication fails, inspect the draft, tag and registry before retrying. GitHub Releases and GHCR are separate services. Never reuse a published version.
+
+GitHub creates new container packages as private, even for public repositories. After the first push to a new namespace, a package administrator must verify the image and linked repository, then [change the package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) to **Public**. This change is irreversible. Before announcing each release, verify that a signed-out user can download the archives and pull both `ghcr.io/ziptwig/ziptwig:<release-tag>` and `ghcr.io/ziptwig/ziptwig:latest`.
 
 Contributions use the [MIT license](LICENSE), except for files with their own terms, including [Spec Kit](.specify/LICENSE).

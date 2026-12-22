@@ -59,7 +59,7 @@ Use `page=1` and an explicit `itemsPerPage` for paginated reports. Check `pagina
 {
   "customSlug": "article",
   "title": "Invalid custom slug",
-  "type": "https://ziptwig.dev/api/error/non-unique-slug",
+  "type": "https://ziptwig.org/api/error/non-unique-slug",
   "status": 400,
   "detail": "Provided slug \"article\" is already in use."
 }

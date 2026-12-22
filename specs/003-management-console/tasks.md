@@ -11,7 +11,7 @@
 ## 2. Console
 
 - [x] T006 Implement and verify command dispatch and persisted management operations.
-- [x] T007 Verify command, output and interaction parity against Shlink 5.2.1 ([reference run](https://github.com/rafalopilowski1/ziptwig/actions/runs/51161934187)).
+- [x] T007 Verify command, output and interaction parity against Shlink 5.2.1 ([reference run](https://github.com/ziptwig/ziptwig/actions/runs/51161934187) at `b91f10f`).
 - [x] T008 Check packaging, project checks and operator instructions.
 
 ## 3. Storage and public identity

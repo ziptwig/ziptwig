@@ -1,6 +1,4 @@
-import { version } from "../../package.json";
-
-const site = "https://ziptwig.dev";
+import { homepage as site, version } from "../../package.json";
 
 export const healthIdentity = {
 	version,

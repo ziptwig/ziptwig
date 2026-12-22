@@ -6,7 +6,7 @@ description: Run ZipTwig locally with SQLite, create a short URL and verify the 
 
 Choose **Docker** or the **standalone binary**. Both include the server and the CLI. You don’t need Bun or a source checkout.
 
-Open [ZipTwig Releases](https://github.com/rafalopilowski1/ziptwig/releases) for official downloads. While the repository is private, sign in with an account that has access. Before the first release, [build from source](/deploy/#build-from-source).
+Get the [standalone archives and checksums from GitHub Releases](https://github.com/ziptwig/ziptwig/releases) or the [container image from GitHub Container Registry](https://github.com/ziptwig/ziptwig/pkgs/container/ziptwig). You can also [build from source](/deploy/#build-from-source).
 
 Use one Bash or Zsh session with [curl 7.82 or newer](https://curl.se/docs/manpage.html#--json). The examples create a local SQLite database. If you already have a server, set `DEFAULT_ORIGIN` and `API_KEY` for that installation and [skip to link creation](#create-a-short-link).
 
@@ -21,10 +21,10 @@ export DEFAULT_ORIGIN=http://127.0.0.1:8787
 
 ### Docker
 
-The image supports Linux on AMD64 and ARM64. For a private package, [sign in to GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry) first. Use the latest stable image for this walkthrough, or replace `latest` with the exact release tag.
+The image supports Linux on AMD64 and ARM64. Use `latest` for this walkthrough, or replace it with an exact release tag.
 
 ```sh
-image=ghcr.io/rafalopilowski1/ziptwig:latest
+image=ghcr.io/ziptwig/ziptwig:latest
 docker pull "$image"
 docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
   -e API_KEY -e DEFAULT_ORIGIN -v ziptwig-data:/var/lib/ziptwig "$image"

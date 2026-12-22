@@ -26,7 +26,7 @@ test("health comparison verifies both brands and versions before aligning identi
 		status: "pass",
 		version,
 		shlinkVersion: "5.2.1",
-		links: { about: "https://ziptwig.dev", project: "https://ziptwig.dev" },
+		links: { about: "https://ziptwig.org", project: "https://ziptwig.org" },
 	};
 	const expected = normalizeHealth("Shlink", shlink);
 	expect(normalizeHealth("ZipTwig", native)).toEqual(expected);
@@ -52,12 +52,12 @@ test("health comparison verifies both brands and versions before aligning identi
 test("problem comparison changes only the validated top-level type URI", () => {
 	const media = "application/problem+json";
 	const shlinkType = "https://shlink.io/api/error/invalid-data";
-	const nativeType = "https://ziptwig.dev/api/error/invalid-data";
+	const nativeType = "https://ziptwig.org/api/error/invalid-data";
 	const body = { detail: nativeType, status: 400, info: { type: nativeType } };
 	const reference = { ...body, type: shlinkType };
 	expect(normalizeProblem("ZipTwig", media, { ...body, type: nativeType })).toEqual(reference);
 	expect(
-		normalizeProblem("ZipTwig", media, { ...body, type: "https://ziptwig.dev/api/error/not-found" }),
+		normalizeProblem("ZipTwig", media, { ...body, type: "https://ziptwig.org/api/error/not-found" }),
 	).not.toEqual(reference);
 	expect(() => normalizeProblem("Shlink", media, { ...body, type: nativeType })).toThrow(/type URI/);
 	expect(() => normalizeProblem("ZipTwig", media, { ...body, type: shlinkType })).toThrow(/type URI/);
