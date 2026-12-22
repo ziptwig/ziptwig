@@ -48,3 +48,5 @@ On versions with GeoLite2 hot reload, replace the configured file atomically fro
 ## Use Cloudflare headers on Bun
 
 For Cloudflare-only geolocation, start with `--geolocation-strategies=cloudflare --trust-cf-connecting-ip=true`. Enable Cloudflare's **Add visitor location headers** transform. In addition to protecting `CF-Connecting-IP`, ensure the proxy replaces or strips every client-supplied location header, even when it cannot supply a value. Workers use platform metadata and do not need these flags.
+
+For ordered fallback, set `--geolocation-strategies=cloudflare,geolite2` to prefer trusted headers or `--geolocation-strategies=geolite2,cloudflare` to prefer the local database. Keep the same proxy safeguards for either order. The first provider to return a result wins; ZipTwig does not fill missing fields from the other provider.

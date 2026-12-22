@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { serverGeoIp } from "../../../src/infrastructure/bun/visits/server-geo";
 import { withServer } from "../../support/harness/fixtures";
 
 const key = crypto.randomUUID();
@@ -107,3 +108,31 @@ test("ignores headers without a trusted proxy", () =>
 	check({ TRUST_CF_CONNECTING_IP: "false" }, {}, fallback, { isEmpty: true }));
 test("IP opt-out suppresses header geolocation", () =>
 	check({ DISABLE_IP_TRACKING: "true" }, {}, fallback, null));
+
+const file = Bun.fileURLToPath(new URL("../../support/fixtures/metadata.mmdb", import.meta.url));
+const localFirst = { GEOLITE_DB_PATH: file, GEOLOCATION_STRATEGIES: "geolite2,cloudflare" };
+const edgeFirst = { GEOLITE_DB_PATH: file, GEOLOCATION_STRATEGIES: " cloudflare, geolite2 " };
+const local = { countryCode: "CA", cityName: "Montréal" };
+const edge = { countryCode: "PL", cityName: "Warsaw" };
+
+test("ordered strategies use only the first matching location", async () => {
+	await check(edgeFirst, { "CF-IPCity": "" }, target, { countryCode: "PL", cityName: "" });
+	await check(localFirst, {}, fallback, local);
+});
+test("falls through missing country and missing database records in either direction", async () => {
+	await check(edgeFirst, { "CF-IPCountry": "invalid" }, fallback, local);
+	await check(localFirst, { "CF-Connecting-IP": "192.0.2.254" }, target, edge);
+});
+test("an unavailable local reader does not block the trusted fallback", async () => {
+	await check({ ...localFirst, GEOLITE_DB_PATH: `${file}.missing` }, {}, target, edge);
+	await check({ GEOLOCATION_STRATEGIES: "geolite2,cloudflare" }, {}, target, edge);
+});
+test("does not load an excluded local provider or use untrusted headers as a fallback", async () => {
+	await check({ GEOLITE_DB_PATH: `${file}.missing` }, {}, target, edge);
+	await check({ ...localFirst, TRUST_CF_CONNECTING_IP: "false" }, {}, fallback, { isEmpty: true });
+});
+test("rejects unknown geolocation strategies before starting a provider", async () => {
+	await expect(serverGeoIp({ GEOLOCATION_STRATEGIES: "geolite2,invalid" })).rejects.toThrow(
+		"GEOLOCATION_STRATEGIES",
+	);
+});
