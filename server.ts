@@ -1,3 +1,4 @@
+import { runtimeArgs } from "./src/adapters/cli/runtime-flags";
 import app from "./src/adapters/http/router";
 import { credentials } from "./src/domain/identity/access";
 import { validateCredentials } from "./src/domain/shared/configuration";
@@ -10,6 +11,20 @@ import { createBunTitleTransport } from "./src/infrastructure/bun/services/title
 import { loadGeoIp } from "./src/infrastructure/bun/visits/geo-ip";
 import { deployment } from "./src/runtime/settings";
 
+const args = runtimeArgs(Bun.argv);
+const command = args[0];
+const setup = command === "installer";
+if (Bun.env.ZIPTWIG_CONFIG && (!setup || args[1] === "init")) {
+	const { readConfig } = await import("./src/infrastructure/bun/installer-config");
+	try {
+		const settings = await readConfig(Bun.env.ZIPTWIG_CONFIG);
+		for (const [name, value] of Object.entries(settings)) Bun.env[name] ??= value;
+	} catch {
+		console.error("Cannot load ZIPTWIG_CONFIG. Check the file, permissions and settings.");
+		process.exit(1);
+	}
+}
+
 const {
 	API_KEY = "",
 	SQLITE_PATH,
@@ -18,7 +33,7 @@ const {
 	POSTGRES_PASSWORD_FILE,
 } = Bun.env;
 const port = Number(Bun.env.PORT || 8787);
-const command = Bun.argv[2];
+
 if (command === "health") {
 	const mount = basePath(Bun.env.BASE_PATH ?? "");
 	const response = await fetch(`http://127.0.0.1:${port}${mount}/rest/health`, {
@@ -36,6 +51,17 @@ if (POSTGRES_PASSWORD_FILE) {
 	url.password = encodeURIComponent(password);
 	DATABASE_URL = url.href;
 }
+if (setup) {
+	const { installer } = await import("./src/adapters/cli/installer");
+	try {
+		process.exit(await installer(args.slice(1), DATABASE_URL));
+	} catch {
+		console.error(
+			"Installer stopped. Check database access, configuration permissions and download settings.",
+		);
+		process.exit(1);
+	}
+}
 if (command === "migrate:pg") {
 	const db = postgres(DATABASE_URL ?? "", 1);
 	try {
@@ -48,7 +74,7 @@ if (command === "migrate:pg") {
 }
 if (command !== undefined) {
 	const { runConsole } = await import("./src/adapters/cli/main");
-	process.exit(await runConsole(Bun.argv.slice(2), DATABASE_URL));
+	process.exit(await runConsole(args, DATABASE_URL));
 }
 if (API_KEY || Bun.env.API_KEYS) validateCredentials(API_KEY);
 const hosted = Boolean(Bun.env.VERCEL || Bun.env.AWS_LAMBDA_FUNCTION_NAME || Bun.env.K_SERVICE);

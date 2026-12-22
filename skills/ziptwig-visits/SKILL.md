@@ -5,7 +5,7 @@ description: Use the ZipTwig CLI to inspect or export visits by link, tag, domai
 
 # Report on ZipTwig visits
 
-Use the server's executable and exported environment. The CLI has administrator access, not API key scopes. Verify `DATABASE_URL` for PostgreSQL or the existing `SQLITE_PATH` for SQLite before reading data. A different working directory can create an empty `.local/ziptwig.sqlite`. Match `DEFAULT_ORIGIN` and `TIMEZONE`. For D1 or scoped access, use the HTTP reporting API instead.
+Use the server’s executable. Before the command, pass the same `--config` file or an existing absolute `--sqlite-path`. For PostgreSQL verify the private `DATABASE_URL`. A different working directory can create an empty `.local/ziptwig.sqlite`. Match `--default-origin` and `--timezone`. The CLI has administrator access. For D1 or scoped access, use the HTTP reporting API instead.
 
 ## Choose the narrowest report
 

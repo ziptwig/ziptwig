@@ -8,7 +8,7 @@ description: Use the ZipTwig CLI to list, generate, scope, rename, disable or de
 Identify the credential source before changing access. Do not request or print secrets, connection strings or environment dumps.
 
 - `API_KEY` and `API_KEYS` are deployment secrets. The CLI neither lists nor changes them. Use the deployment's secret manager and restart or redeploy only when authorized. Workers with D1 use environment bindings, not the native CLI.
-- For managed keys, verify the server's exported `DATABASE_URL` (PostgreSQL) or existing `SQLITE_PATH` (SQLite), `DEFAULT_ORIGIN` and credential configuration. The binary ignores `.env`; a new working directory can silently select a new SQLite database. The CLI acts as an administrator.
+- For managed keys, verify the target and credential source. Before the command, pass the server’s `--config` file or existing absolute `--sqlite-path` and matching `--default-origin`. For PostgreSQL use the securely configured `DATABASE_URL`. The binary ignores `.env`; a new working directory can silently select a new SQLite database. The CLI acts as an administrator.
 
 ## Inspect and scope
 

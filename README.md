@@ -54,11 +54,11 @@ Download the archive for your platform and `SHA256SUMS` from the [same release](
 
 ```sh
 tar -xzf ziptwig-*.tar.gz
-./ziptwig &
+./ziptwig --default-origin "$DEFAULT_ORIGIN" &
 ziptwig_pid=$!
 ```
 
-ZipTwig creates `.local/ziptwig.sqlite` in the current directory. Start it from the same directory next time, or set `SQLITE_PATH` to an absolute path.
+ZipTwig creates `.local/ziptwig.sqlite` in the current directory. Start it from the same directory next time, or pass `--sqlite-path` with an absolute path.
 
 ## Create your first link
 
@@ -80,7 +80,7 @@ The CLI opens the database directly with administrator access. Run it in the ser
 
 ```sh
 # Standalone
-./ziptwig short-url:resolve article
+./ziptwig --default-origin "$DEFAULT_ORIGIN" short-url:resolve article
 
 # Docker
 docker exec ziptwig /usr/local/bin/ziptwig short-url:resolve article

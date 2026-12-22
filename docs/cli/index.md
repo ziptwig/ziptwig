@@ -36,16 +36,28 @@ bunx skills add ziptwig/ziptwig --skill ziptwig-cli --agent codex
 
 Use `ziptwig-visits` for reports, `ziptwig-keys` for managed credentials or `ziptwig-import` for migrations. The skills supply instructions, not a binary or credentials. Verify the target database before granting shell access. For scoped access or D1, use the [HTTP API](/api/) instead.
 
+## Native runtime flags
+
+Put settings **before** the command. Keep command options after it. Use `--name value` or `--name=value`, with explicit `true` or `false` for switches. Omit the command to start the server.
+
+```sh
+./ziptwig --runtime-help
+./ziptwig --config "$HOME/ziptwig.json" --port 8788
+./ziptwig --config "$HOME/ziptwig.json" short-url:list --show-tags
+```
+
+Flags take precedence over exported variables, then the [private installer file](#interactive-setup), then built-in defaults. An explicit `--sqlite-path` selects SQLite even when a network database is configured. Keep passwords, API keys and credential-bearing URLs out of arguments: other processes can see them. The Shlink command catalog does not list these native flags.
+
 ## Choose the database first
 
 The CLI opens **ZipTwig's own database directly**. It does not connect through the HTTP API, and it does not use HTTP key scopes. Give shell and database access only to trusted operators. Never point it at a Shlink database; use the [migration guide](/guide/migration) instead.
 
-- **SQLite:** Run in the same working directory as the server or export the same absolute `SQLITE_PATH`. Without either an explicit path or `DATABASE_URL`, the CLI opens or creates `.local/ziptwig.sqlite` in the current directory.
+- **SQLite:** Run in the same working directory as the server or pass `--sqlite-path` with the same absolute path. Without either an explicit path or `DATABASE_URL`, the CLI opens or creates `.local/ziptwig.sqlite` in the current directory.
 - **PostgreSQL:** Provision the database and [apply the schema](/deploy/#postgresql-migrations) first. Export the same `DATABASE_URL` as the application. For Lambda or Vercel deployments, run the CLI from a trusted host that can reach the PostgreSQL database.
 - **Docker Compose:** Run `docker compose exec app /usr/local/bin/ziptwig list`. For PostgreSQL use the same Compose files and project name that started the stack. The image contains the executable but no shell or Bun CLI.
 - **Cloudflare Workers and D1:** The standalone CLI cannot open a D1 binding. Use the [HTTP API](/api/) for supported remote operations and the [D1 tooling](/deploy/cloud#cloudflare-workers-and-d1) for schema changes. The HTTP API does not expose every management command.
 
-Set `DEFAULT_ORIGIN` and `BASE_PATH` to match the server so that displayed URLs and default-domain handling match the deployment. The compiled executable reads exported environment variables, not `.env`. See [Configuration](/deploy/configuration) for defaults.
+Match the server’s `--default-origin` and `--base-path` so displayed URLs and default-domain handling agree. The binary never reads `.env` automatically. See [Configuration](/deploy/configuration) for defaults.
 
 ## Commands by task
 
@@ -72,6 +84,22 @@ These are not part of the Shlink command catalog and do not appear in `list`.
 | `./ziptwig` | [Start the standalone HTTP server](/deploy/#run-the-standalone-server). |
 | `./ziptwig health` | Check the local listener at `127.0.0.1` using `PORT` and `BASE_PATH`. Exits successfully only for a successful health response. |
 | `./ziptwig migrate:pg` | [Apply schema migrations](/deploy/#postgresql-migrations) to the PostgreSQL database selected by `DATABASE_URL`. This does not copy data. |
+| `./ziptwig installer` | Show the native installation and configuration commands. |
+
+### Interactive setup
+
+Choose a new file in a private directory outside the web root and source tree. The wizard asks for the public origin, SQLite file or PostgreSQL connection, tracking preference and time zone. For PostgreSQL, provision an empty database and export `DATABASE_URL` securely before starting. The wizard never asks you to paste secrets into a visible prompt.
+
+```sh
+./ziptwig --config "$HOME/ziptwig.json" installer install
+./ziptwig --config "$HOME/ziptwig.json"
+```
+
+After confirmation, the installer initializes the schema and writes a private JSON file (mode `0600`). It contains a generated administrator `API_KEY` and, for PostgreSQL, the connection string. Protect the file and its backups. Pass the same `--config` path to the server and CLI. `ZIPTWIG_CONFIG` remains available for automated deployments. The binary never searches for this file. Exported variables take precedence, including `DATABASE_URL` over a saved SQLite path.
+
+- `installer update` imports a previous ZipTwig JSON file, not a PHP configuration. It preserves the key and database location. It does not copy data.
+- `installer set-option` lists editable names. To change a secret, export the variable first and select its name. Restart the server after saving.
+- `installer init` initializes or migrates storage from environment variables or the selected file without a terminal. Add `--skip-download-geolite` to omit the configured download. Add `--initial-api-key` only when you want a **new** database-managed administrator key printed once. Keep that output out of logs.
 
 ::: details Command catalog license
 <<< ../../contract/CLI-LICENSE{text}

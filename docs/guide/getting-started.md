@@ -58,7 +58,7 @@ Continue only if your archive shows `OK`. Mac builds aren’t notarized. If loca
 
 ```sh
 tar -xzf "$archive"
-./ziptwig &
+./ziptwig --default-origin "$DEFAULT_ORIGIN" &
 ziptwig_pid=$!
 ```
 
@@ -136,7 +136,7 @@ docker exec ziptwig /usr/local/bin/ziptwig short-url:list --show-tags
 ```
 
 ```sh [Standalone]
-./ziptwig short-url:list --show-tags
+./ziptwig --default-origin "$DEFAULT_ORIGIN" short-url:list --show-tags
 ```
 
 :::
@@ -152,7 +152,7 @@ docker start ziptwig
 
 ```sh [Standalone]
 kill "$ziptwig_pid"
-./ziptwig &
+./ziptwig --default-origin "$DEFAULT_ORIGIN" &
 ziptwig_pid=$!
 ```
 

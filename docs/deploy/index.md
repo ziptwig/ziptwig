@@ -18,13 +18,12 @@ Choose storage first. Links, domains, redirect rules, tags and visit history liv
 [Download and verify the standalone binary](/guide/getting-started#standalone-binary) for your operating system and CPU. The executable includes Bun, migrations and the [CLI](/cli/). It reads exported variables, not `.env`. Inject a stable, random `API_KEY` from your secret manager. Replace the example origin with your public HTTPS short-link origin.
 
 ```sh
-export DEFAULT_ORIGIN=https://go.example.com
-./ziptwig
+./ziptwig --default-origin https://go.example.com
 ```
 
 Use the [Docker image](/deploy/containers) if you prefer to run the same server and CLI in a container.
 
-Run the executable as an unprivileged user under a service manager with a fixed working directory. By default it listens on `127.0.0.1:8787` and, with no `DATABASE_URL`, initializes `.local/ziptwig.sqlite`. Set `SQLITE_PATH` to an absolute path on persistent local storage if the working directory can change between releases. Make the database directory writable so SQLite can create its journal files. Use `HOST` and `PORT` only when you need different listener settings.
+Run the executable as an unprivileged user under a service manager with a fixed working directory. By default it listens on `127.0.0.1:8787` and, with no `DATABASE_URL`, initializes `.local/ziptwig.sqlite`. Pass `--sqlite-path` with an absolute path on persistent local storage if the working directory can change between releases. Make the database directory writable so SQLite can create its journal files. Use `--host` and `--port` only when you need different listener settings.
 
 SQLite applies pending schema migrations when the database opens. [Back up the database](#back-up-and-roll-back) before starting a newer binary or container against it.
 

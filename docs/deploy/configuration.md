@@ -1,12 +1,12 @@
 ---
-description: Look up ZipTwig environment variables, their defaults, and which runtime reads them.
+description: Configure native runtime flags, deployment variables and secrets for each ZipTwig runtime.
 ---
 
 # Configuration
 
 Start with `API_KEY` and `DEFAULT_ORIGIN`. Choose [storage](/deploy/) before starting the server. Keep secrets out of source control, browser code and URLs.
 
-- **Standalone:** Export variables before starting `./ziptwig`. The binary does not read `.env`. Restart it after a change.
+- **Standalone:** Prefer [native runtime flags](/cli/#native-runtime-flags), such as `./ziptwig --default-origin https://go.example.com --port 8787`. Use `./ziptwig --runtime-help` to see which settings have flags. Exported variables remain supported. The binary does not read `.env`. Restart it after a change.
 - **Compose:** Supply the required variables to Compose. Put optional runtime settings in `.env.runtime`. Recreate the service to pick up changes. The [PostgreSQL override](/deploy/containers#docker-compose) has its own password secret.
 - **Hosted:** Set runtime variables and secrets on the target deployment. The [Worker uploader](/deploy/cloud#cloudflare-workers-and-d1) takes them from its environment and replaces bindings on upload. Keep deployment tokens separate.
 

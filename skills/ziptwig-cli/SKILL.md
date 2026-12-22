@@ -11,7 +11,9 @@ Use the installed executable, not direct SQL. Run `./ziptwig list --format=json`
 
 The CLI opens the database as an administrator. If the user has only a URL and API key, needs key restrictions, or uses Workers with D1, use the HTTP API instead. Never substitute a local database.
 
-Before accessing data, verify the server's exported configuration without printing secrets. `DATABASE_URL` selects PostgreSQL. Otherwise use the existing absolute `SQLITE_PATH` or the server's working directory; the default `.local/ziptwig.sqlite` can be created silently. Match `DEFAULT_ORIGIN` and `BASE_PATH`. The binary does not load `.env`.
+Verify the target without printing secrets. Prefer `./ziptwig --config /private/app.json short-url:list` with the server’s private file. Otherwise pass `--sqlite-path` with an existing absolute path or use the securely configured `DATABASE_URL` for PostgreSQL. An explicit SQLite path overrides a network URL. Match `--default-origin` and `--base-path`. The binary ignores `.env` and can silently create `.local/ziptwig.sqlite`.
+
+Use `--runtime-help` to discover native settings. Put runtime flags such as `--port 8788` before the command, and command options after it. Keep credentials out of arguments. Only for a requested new installation, run `./ziptwig --config /private/app.json installer install` in a private terminal. Do not initialize a new database to recover a missing target.
 
 ## Identify the link, then act
 
