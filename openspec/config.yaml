@@ -1,0 +1,14 @@
+schema: spec-driven
+
+context: |
+  Deploy on Workers with D1 or Bun with SQLite or PostgreSQL. Use Bun for all project commands.
+  Keep domain rules and use cases independent of HTTP frameworks, ORM drivers and runtime APIs.
+  Keep the HTTP API compatible with the pinned Shlink release in contract/.
+  Use the live reference for behavior the OpenAPI document leaves ambiguous.
+rules:
+  specs:
+    - Include observable success and failure scenarios for affected operations.
+  tasks:
+    - Start from a named scenario. Write a failing behavioral test before changing the implementation.
+    - Compare changed contracts against Shlink and check the production Worker with native D1.
+    - Validate the schema, types, lint, formatting and deployment bundle.

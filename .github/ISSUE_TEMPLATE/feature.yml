@@ -1,0 +1,22 @@
+name: Feature proposal
+description: Suggest a client or operator improvement.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Who needs this and why?
+      description: Include the current workaround, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Acceptance scenario
+      description: Describe a concrete input, the expected result and a case that should not change.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and deployment impact
+      description: Note affected API versions, hosts, databases, privacy settings and alternatives.

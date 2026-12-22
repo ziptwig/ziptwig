@@ -1,0 +1,26 @@
+name: Bug or compatibility mismatch
+description: Report reproducible behavior using synthetic data only.
+body:
+  - type: markdown
+    attributes:
+      value: Do not include production URLs, query credentials, database dumps or visitor data. Use the private Security tab for vulnerabilities.
+  - type: input
+    id: environment
+    attributes:
+      label: ZipTwig revision, runtime and database version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Minimal reproduction
+      description: Include method, path, sanitized input and relevant settings.
+    validations:
+      required: true
+  - type: textarea
+    id: comparison
+    attributes:
+      label: Expected and actual results
+      description: Include status, relevant headers and body. For compatibility issues, identify the Shlink version and its result.
+    validations:
+      required: true
