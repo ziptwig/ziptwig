@@ -10,6 +10,7 @@ Choose storage first. Links, domains, redirect rules, tags and visit history liv
 | --- | --- | --- |
 | Standalone or [containers](/deploy/containers) | SQLite on a persistent local disk or named volume | One application instance on one host. No separate database server. |
 | Standalone or containers | PostgreSQL | Multiple application instances need a shared database, or you already operate PostgreSQL. |
+| Standalone or containers | [Microsoft SQL Server 2022](#sql-server-migrations) | You already operate SQL Server and want the native server and CLI to share a database. |
 | [Cloudflare Workers](/deploy/cloud#cloudflare-workers-and-d1) | D1 | You want a managed Worker and database without a separate application server. |
 | [AWS Lambda](/deploy/cloud#aws-lambda) or [Vercel](/deploy/cloud#vercel) | External PostgreSQL | You want hosted compute and a database that persists across function instances. SQLite is not a fallback. |
 
@@ -50,6 +51,26 @@ From a source checkout with dependencies installed, `bun run migrate:pg` runs th
 
 A PostgreSQL major-version upgrade is a separate operation. For the bundled Compose setup, see [Upgrade from PostgreSQL 18](/deploy/containers#upgrade-from-postgresql-18).
 
+### SQL Server migrations
+
+For a standalone executable or container, provision a dedicated Microsoft SQL Server 2022 database with compatibility level 160. Use SQL authentication and `dbo` as the users’ default schema. Inject `DATABASE_URL` from your secret manager or a protected environment file loaded by your process manager. Do not pass it on the command line. The URL has this format:
+
+```text
+mssql://user:password@db.example.org:1433/ziptwig
+```
+
+Percent-encode special characters in each credential. Port 1433 is the default. Connections use TLS and check the server certificate. Use a trusted certificate for the database hostname. Only a disposable server at `127.0.0.1` or `[::1]` can use `?trustServerCertificate=true` for a self-signed certificate. No other URL options are accepted.
+
+Back up the database and run the migration with schema privileges before starting or upgrading the application:
+
+```sh
+./ziptwig migrate:mssql
+```
+
+The command applies pending migrations in a transaction. From a source checkout, use `bun run migrate:mssql`. You can run it again without resetting data. It does not create the database or copy an existing Shlink schema. For normal use, switch to a login with read and write access to the ZipTwig tables and `EXECUTE` permission on `dbo.ziptwig_long_match`. Leave permission to acquire transaction-owned application locks in place.
+
+The native server defaults to eight connections per process. To set a different maximum, start it with a flag such as `./ziptwig --mssql-pool-size=4`. Budget for each replica, concurrent CLI commands and migrations.
+
 ## Configure ingress and check readiness
 
 Terminate HTTPS at the ingress and keep the origin listener private. Allowlist the short-link hostnames you serve and preserve the original host, path, and query string. `DEFAULT_ORIGIN` must not contain a path; use `BASE_PATH=/go` to mount the entire app at `/go` and forward that prefix unchanged. Route each additional short domain to the same deployment: setting a domain through the API does not provision DNS or TLS.
@@ -62,11 +83,11 @@ Request `/rest/health` (or `/go/rest/health` with the mount). Expect HTTP `200` 
 
 A schema migration is not a data migration. Changing `DATABASE_URL`, `SQLITE_PATH`, a Compose override, or a D1 binding changes where ZipTwig reads and writes; none copies data. Never attach ZipTwig directly to a Shlink database.
 
-For a same-backend move, restore a consistent database backup to separate storage. For a Shlink move, follow [Migrate from Shlink](/guide/migration) to choose which data to copy into SQLite or PostgreSQL. Without the native CLI, you can recreate links through the [HTTP API](/api/) with explicit slugs, domains, tags, and rules; link creation does not import historical visits or counters. Check author scopes, URL paths, and visit limits before switching traffic.
+For a same-backend move, restore a consistent database backup to separate storage. For a Shlink move, follow [Migrate from Shlink](/guide/migration) to choose which data to copy into SQLite, PostgreSQL or SQL Server. Without the native CLI, you can recreate links through the [HTTP API](/api/) with explicit slugs, domains, tags, and rules; link creation does not import historical visits or counters. Check author scopes, URL paths, and visit limits before switching traffic.
 
 ## Back up and roll back
 
 1. Record the current binary or image version, database target, runtime settings, and ingress routes. Store secret references separately from that record. Before changing the schema, make a dated backup and protect it as sensitive data.
-2. For SQLite, use the [online backup API](https://www.sqlite.org/backup.html), or close every database connection and copy the database together with any remaining `-wal` file. Do not copy only a running database's main file. For PostgreSQL, take a provider snapshot or use [`pg_dump`](https://www.postgresql.org/docs/19/app-pgdump.html); keep cluster roles and grants in the recovery plan. For D1, see [cloud recovery](/deploy/cloud#d1-backup-and-rollback).
+2. For SQLite, use the [online backup API](https://www.sqlite.org/backup.html), or close every database connection and copy the database together with any remaining `-wal` file. Do not copy only a running database's main file. For PostgreSQL, take a provider snapshot or use [`pg_dump`](https://www.postgresql.org/docs/19/app-pgdump.html); keep cluster roles and grants in the recovery plan. For SQL Server, take a full database backup and retain the logins and grants needed to restore access. For D1, see [cloud recovery](/deploy/cloud#d1-backup-and-rollback).
 3. Restore into separate storage before cutover. Check health, representative links and rules, and report totals with restricted access. For a database move, quiesce writes before the final transfer: tracked redirects write too, so pausing only management API writes is not enough. Keep the source database intact and switch traffic only after validation.
 4. If the schema is still compatible, roll back the application artifact and routing without reverting data. If it is not, restore the pre-change backup into separate storage and point the old application at that copy. Retain the post-change database and account for writes made after the backup before reopening traffic. Rolling back code does not rewind the database.

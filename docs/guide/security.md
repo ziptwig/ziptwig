@@ -35,7 +35,7 @@ Combine restrictions when appropriate. Author and domain scopes are not read-onl
 
 ## Manage keys in the database
 
-On SQLite or PostgreSQL, use the [local CLI](/cli/api-key) against the application's database. For example, on a disposable instance:
+On SQLite, PostgreSQL or SQL Server, use the [local CLI](/cli/api-key) against the application's database. For example, on a disposable instance:
 
 ```sh
 ./ziptwig api-key:generate --name report-writer --author-only --no-orphan-visits

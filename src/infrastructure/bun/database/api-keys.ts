@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { ApiKeyStore } from "../../../application/identity/manage-api-keys";
 import type { Principal } from "../../../domain/identity/access";
-import type { Database } from "../../database/connection";
+import { type Database, changed as returningName } from "../../database/connection";
 
 interface KeyRow {
 	name: string;
@@ -25,7 +25,7 @@ const keyWriteLock = (db: Database) =>
 export async function hasManagedApiKeys(db: Database) {
 	return (
 		(await db.first(sql`
-		SELECT 1 FROM ziptwig_api_keys WHERE ${active()} LIMIT 1
+  SELECT ${db.dialect === "mssql" ? sql`TOP (1)` : sql.empty()} 1 FROM ziptwig_api_keys WHERE ${active()} ${db.dialect === "mssql" ? sql.empty() : sql`LIMIT 1`}
 	`)) !== null
 	);
 }
@@ -68,11 +68,24 @@ export function managedApiKeys(db: Database) {
 		},
 		async create(key, { name, expiresAt, authorOnly, domain, noOrphanVisits }) {
 			const keyId = crypto.randomUUID();
-			const insert = sql`
-				INSERT INTO ziptwig_api_keys (name, key_id, key_hash, expires_at, author_only, domain, no_orphan_visits, ordinal)
-				VALUES (${name}, ${keyId}, ${apiKeyHash(key)}, ${expiresAt}, ${Number(authorOnly)}, ${domain}, ${Number(noOrphanVisits)}, ${nextOrdinal})
-				ON CONFLICT DO NOTHING RETURNING name
-			`;
+			const hash = apiKeyHash(key);
+			const values = sql`${name}, ${keyId}, ${hash}, ${expiresAt}, ${Number(authorOnly)}, ${domain}, ${Number(noOrphanVisits)}, ${nextOrdinal}`;
+			const into = sql`INSERT INTO ziptwig_api_keys (name, key_id, key_hash, expires_at, author_only, domain, no_orphan_visits, ordinal)`;
+			if (db.dialect === "mssql") {
+				const statements = [
+					sql`${into} OUTPUT inserted.name SELECT ${values} WHERE NOT EXISTS (
+     SELECT 1 FROM ziptwig_api_keys WHERE name = ${name} OR key_hash = ${hash})`,
+				];
+				if (domain !== null) {
+					const table = domain === "" ? sql`ziptwig_domain_ids` : sql`domains`;
+					const column = domain === "" ? sql`authority` : sql`domain`;
+					statements.push(sql`INSERT INTO ${table} (${column}) SELECT domain FROM ziptwig_api_keys
+      WHERE key_id = ${keyId} AND NOT EXISTS (SELECT 1 FROM ${table} WHERE ${column} = ${domain})`);
+				}
+				const [created] = await db.batch(statements);
+				return created.length > 0;
+			}
+			const insert = sql`${into} VALUES (${values}) ON CONFLICT DO NOTHING RETURNING name`;
 			if (domain === null) return (await db.first(insert)) !== null;
 			// A literal empty role authority is distinct from the default-domain row.
 			const registration =
@@ -88,12 +101,15 @@ export function managedApiKeys(db: Database) {
 		async initialize(key, name) {
 			const results = await db.batch([
 				...keyWriteLock(db),
-				sql`
+				returningName(
+					db,
+					sql`
 				INSERT INTO ziptwig_api_keys (name, key_id, key_hash, ordinal)
 				SELECT ${name}, ${crypto.randomUUID()}, ${apiKeyHash(key)}, ${nextOrdinal}
 				WHERE NOT EXISTS (SELECT 1 FROM ziptwig_api_keys)
-				RETURNING name
-			`,
+   `,
+					sql`name`,
+				),
 			]);
 			return results[results.length - 1].length > 0;
 		},
@@ -112,15 +128,21 @@ export function managedApiKeys(db: Database) {
 			}));
 		},
 		async disable(name) {
-			const changed = await db.first(sql`
-				UPDATE ziptwig_api_keys SET enabled = 0 WHERE ${namedKey(name)} RETURNING name
-			`);
-			return changed !== null;
+			return (
+				(await db.first(
+					returningName(
+						db,
+						sql`UPDATE ziptwig_api_keys SET enabled = 0 WHERE ${namedKey(name)}`,
+						sql`name`,
+					),
+				)) !== null
+			);
 		},
 		async delete(name) {
 			return (
-				(await db.first(sql`DELETE FROM ziptwig_api_keys WHERE ${namedKey(name)} RETURNING name`)) !==
-				null
+				(await db.first(
+					returningName(db, sql`DELETE FROM ziptwig_api_keys WHERE ${namedKey(name)}`, sql`name`),
+				)) !== null
 			);
 		},
 		async rename(previous, name, reserved = false) {
@@ -130,8 +152,12 @@ export function managedApiKeys(db: Database) {
 					: sql`NOT EXISTS (SELECT 1 FROM ziptwig_api_keys WHERE ${namedKey(name)})`;
 			const results = await db.batch([
 				...keyWriteLock(db),
-				sql`UPDATE ziptwig_api_keys SET name = ${name}
-					WHERE ${namedKey(previous)} AND ${reserved ? sql`1 = 0` : available} RETURNING name`,
+				returningName(
+					db,
+					sql`UPDATE ziptwig_api_keys SET name = ${name}
+     WHERE ${namedKey(previous)} AND ${reserved ? sql`1 = 0` : available}`,
+					sql`name`,
+				),
 				sql`SELECT name FROM ziptwig_api_keys WHERE ${namedKey(previous)}`,
 			]);
 			const [changed, stillExists] = results.slice(-2);

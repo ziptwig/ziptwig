@@ -2,7 +2,8 @@ import { type SQL, sql } from "drizzle-orm";
 import { restricted, type Scope } from "../../../domain/identity/access";
 import type { Window } from "../../../domain/shared/pagination";
 import { domainScope, linkScope } from "../access";
-import { contains, counted, type Database, jsonEach } from "../connection";
+import { contains, counted, crossJson, type Database, pageLimit } from "../connection";
+import { searchMatcher } from "../search";
 
 export interface Visit {
 	id: number | string;
@@ -39,7 +40,7 @@ export function visibleDomain(db: Database, scope: Scope, domain: string) {
 }
 
 function taggedLinks(db: Database, scope: Scope, tag: string) {
-	return sql`SELECT l.id FROM links AS l CROSS JOIN ${jsonEach(db, sql`l.tags`)} AS j
+	return sql`SELECT l.id FROM links AS l ${crossJson(db, sql`l.tags`)} AS j
 		WHERE j.value = ${tag}${linkScope(scope)}`;
 }
 
@@ -66,7 +67,9 @@ function visitConditions(db: Database, scope: Scope, selection: VisitSelection, 
 		if (selection.domain !== null)
 			conditions.push(
 				cli
-					? sql`visited_url LIKE ${`%${selection.domain}%`}`
+					? db.dialect === "mssql"
+						? searchMatcher(db, selection.domain)(sql`visited_url`)
+						: sql`visited_url LIKE ${`%${selection.domain}%`}`
 					: contains(db, sql`visited_url`, selection.domain),
 			);
 	} else {
@@ -114,6 +117,7 @@ export async function readVisits(
 		data,
 		total,
 		chunk,
-		next: (cursor: Visit["id"], limit: number) => db.all<Visit>(sql`${query(cursor)} LIMIT ${limit}`),
+		next: (cursor: Visit["id"], limit: number) =>
+			db.all<Visit>(sql`${query(cursor)} ${pageLimit(db, limit)}`),
 	};
 }

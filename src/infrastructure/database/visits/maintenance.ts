@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Database } from "../connection";
+import { changed, type Database, pageLimit } from "../connection";
 
 interface VisitsRange {
 	start: string | null;
@@ -33,7 +33,7 @@ export async function* historicalVisits(db: Database, { start, end }: VisitsRang
 			       v.user_agent AS "userAgent", v.remote_addr AS "remoteAddr", v.location,
 			       v.visited_url AS "visitedUrl", l.code, l.domain, l.title
 			FROM visits AS v LEFT JOIN links AS l ON v.link_id = l.id
-			WHERE v.id > ${cursor}${from}${until} ORDER BY v.id LIMIT ${limit}
+			WHERE v.id > ${cursor}${from}${until} ORDER BY v.id ${pageLimit(db, limit)}
 		`);
 		yield* rows;
 		if (rows.length < limit) return;
@@ -47,14 +47,16 @@ export async function* visitsToLocate(db: Database, mode: "pending" | "empty" | 
 			? sql`AND location = 'null'`
 			: mode === "all"
 				? sql.empty()
-				: db.dialect === "pg"
-					? sql`AND location::jsonb ->> 'isEmpty' = 'true'`
-					: sql`AND json_extract(location, '$.isEmpty') = 1`;
+				: db.dialect === "mssql"
+					? sql`AND JSON_VALUE(CASE WHEN location = 'null' THEN NULL ELSE location END, '$.isEmpty') = 'true'`
+					: db.dialect === "pg"
+						? sql`AND location::jsonb ->> 'isEmpty' = 'true'`
+						: sql`AND json_extract(location, '$.isEmpty') = 1`;
 	let cursor: VisitId = 0;
 	for (;;) {
 		const rows: { id: VisitId; remote_addr: string | null; location: string }[] = await db.all(sql`
 			SELECT id, remote_addr, location FROM visits
-			WHERE id > ${cursor} ${filter} ORDER BY id LIMIT 200
+			WHERE id > ${cursor} ${filter} ORDER BY id ${pageLimit(db, 200)}
 		`);
 		yield* rows;
 		if (rows.length < 200) return;
@@ -63,8 +65,12 @@ export async function* visitsToLocate(db: Database, mode: "pending" | "empty" | 
 }
 
 export async function replaceVisitLocation(db: Database, id: VisitId, before: string, after: object) {
-	const row = await db.first(sql`
-		UPDATE visits SET location = ${JSON.stringify(after)} WHERE id = ${id} AND location = ${before} RETURNING id
-	`);
+	const row = await db.first(
+		changed(
+			db,
+			sql`UPDATE visits SET location = ${JSON.stringify(after)} WHERE id = ${id} AND location = ${before}`,
+			sql`id`,
+		),
+	);
 	return row !== null;
 }

@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { iso } from "../../../domain/shared/dates";
 import { isRecord } from "../../../domain/shared/validation";
 import { isCrawler } from "../../../domain/visits/crawler-detect";
-import type { Database } from "../connection";
+import { type Database, exactCode, pageLimit } from "../connection";
 
 export interface ImportIdentity {
 	source: string;
@@ -38,18 +38,25 @@ interface ImportedLink {
 }
 
 export async function insertImportedLink(db: Database, identity: ImportIdentity, link: ImportedLink) {
-	const [[created], [existing]] = await db.batch<Target>([
-		sql`INSERT INTO links (
+	const into = sql`INSERT INTO links (
 			code, domain, long_url, created_at, tags, title, valid_since, valid_until, max_visits,
 			crawlable, forward_query, rules, import_source, import_code
-		) VALUES (
+  )`;
+	const values = sql`
 			${link.code}, ${identity.domain}, ${link.longUrl}, ${link.created}, ${JSON.stringify(link.tags)},
 			${link.title}, ${link.validSince}, ${link.validUntil}, ${link.maxVisits},
 			${Number(link.crawlable)}, ${Number(link.forwardQuery)}, ${link.rules}, ${identity.source}, ${identity.code}
-		) ON CONFLICT DO NOTHING RETURNING id, domain`,
-		sql`SELECT id, domain FROM links WHERE import_source = ${identity.source}
-			AND import_code = ${identity.code} AND domain = ${identity.domain}`,
-	]);
+  `;
+	const existingQuery = sql`SELECT id, domain FROM links WHERE import_source = ${identity.source}
+  AND import_code = ${identity.code} AND domain = ${identity.domain}`;
+	const insert =
+		db.dialect === "mssql"
+			? sql`${into} SELECT ${values}
+  WHERE NOT EXISTS (${existingQuery}) AND NOT EXISTS (
+   SELECT 1 FROM links WHERE domain = ${identity.domain} AND ${exactCode(db, sql`${link.code}`)})
+  ; SELECT id, domain FROM links WHERE id = SCOPE_IDENTITY()`
+			: sql`${into} VALUES (${values}) ON CONFLICT DO NOTHING RETURNING id, domain`;
+	const [[created], [existing]] = await db.batch<Target>([insert, existingQuery]);
 	if (created) return { target: created, created: true };
 	return existing ? { target: existing, created: false } : null;
 }
@@ -105,25 +112,28 @@ export async function importHistory(
 		if (!batch.length) return;
 		// Shlink returns newest first with second precision. The stream reverses that order;
 		// resume after the last imported second AND its already stored occurrences.
+		const mssql = db.dialect === "mssql";
+		const values = sql`VALUES ${sql.join(batch, sql`, `)}`;
 		const [inserted] = await db.batch([
-			sql`WITH checkpoint AS MATERIALIZED (
+			sql`${mssql ? sql`DECLARE @added TABLE (id bigint); WITH last_import AS` : sql`WITH last_import AS MATERIALIZED`} (
 				SELECT visited_at, import_token FROM visits
-				WHERE ${scope} AND import_token IS NOT NULL ORDER BY id DESC LIMIT 1
+				WHERE ${scope} AND import_token IS NOT NULL ORDER BY id DESC ${pageLimit(db, 1)}
 			), incoming(pos, occurrence, domain, type, visited_at, referer, user_agent, location, bot, visited_url, redirect_url) AS (
-				VALUES ${sql.join(batch, sql`, `)}
+    ${mssql ? sql`SELECT * FROM (${values}) v(a,b,c,d,e,f,g,h,i,j,k)` : values}
 			)
 			INSERT INTO visits(link_id, domain, type, visited_at, referer, user_agent, location,
 				potential_bot, visited_url, redirect_url, import_token)
+   ${mssql ? sql`OUTPUT inserted.id INTO @added` : sql.empty()}
 			SELECT ${target?.id ?? null}, domain, type, visited_at, referer, user_agent, location,
 				bot, visited_url, redirect_url, ${token}
 			FROM incoming
-			WHERE (SELECT import_token FROM checkpoint) = ${token}
-				OR visited_at > COALESCE((SELECT visited_at FROM checkpoint), '')
-				OR (visited_at = (SELECT visited_at FROM checkpoint) AND occurrence > (
+			WHERE (SELECT import_token FROM last_import) = ${token}
+				OR visited_at > COALESCE((SELECT visited_at FROM last_import), '')
+				OR (visited_at = (SELECT visited_at FROM last_import) AND occurrence > (
 					SELECT count(*) FROM visits WHERE ${scope} AND import_token IS NOT NULL
-						AND visited_at = (SELECT visited_at FROM checkpoint)
+						AND visited_at = (SELECT visited_at FROM last_import)
 				))
-			ORDER BY pos RETURNING id`,
+   ORDER BY pos ${mssql ? sql`OFFSET 0 ROWS; SELECT id FROM @added` : sql`RETURNING id`}`,
 		]);
 		imported += inserted.length;
 		batch.length = 0;

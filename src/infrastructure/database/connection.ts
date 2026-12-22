@@ -4,7 +4,7 @@ import type { Window } from "../../domain/shared/pagination";
 // Infrastructure contract. Application ports expose operations, not statements or drivers.
 type Row = Record<string, unknown>;
 export interface Database {
-	readonly dialect: "sqlite" | "pg";
+	readonly dialect: "sqlite" | "pg" | "mssql";
 	first<T = Row>(query: SQL): Promise<T | null>;
 	all<T = Row>(query: SQL): Promise<T[]>;
 	batch<T = Row>(queries: SQL[], mode?: "read" | "write"): Promise<T[][]>;
@@ -20,11 +20,36 @@ export async function readPage<T>(db: Database, query: SQL, window: Window) {
 	return { data, total: data.length };
 }
 
+export function pageLimit(db: Database, limit: number, offset = 0) {
+	return db.dialect === "mssql"
+		? sql`OFFSET ${offset} ROWS FETCH NEXT ${limit} ROWS ONLY`
+		: sql`LIMIT ${limit} OFFSET ${offset}`;
+}
+
+// SQL Server's index key has a byte limit. Seek on the persisted digest and verify the full slug.
+export function exactCode(db: Database, code: SQL) {
+	return db.dialect === "mssql"
+		? sql`code_digest = HASHBYTES('SHA2_256', ${code}) AND code = ${code}`
+		: sql`code = ${code}`;
+}
+
+export function crossJson(db: Database, expression: SQL) {
+	return db.dialect === "mssql"
+		? sql`CROSS APPLY OPENJSON(${expression})`
+		: sql`CROSS JOIN ${jsonEach(db, expression)}`;
+}
+
+export function changed(db: Database, query: SQL, column: SQL) {
+	return db.dialect === "mssql"
+		? sql`${query}; SELECT 1 AS changed WHERE @@ROWCOUNT > 0`
+		: sql`${query} RETURNING ${column}`;
+}
+
 export async function counted<T>(db: Database, query: SQL, limit: number, offset: number) {
 	const [count, data] = await db.batch(
 		[
-			sql`SELECT count(*) AS n FROM (${query}) AS matches`,
-			sql`${query} LIMIT ${limit} OFFSET ${offset}`,
+			sql`SELECT count(*) AS n FROM (${query}${db.dialect === "mssql" ? sql` OFFSET 0 ROWS` : sql.empty()}) AS matches`,
+			sql`${query} ${pageLimit(db, limit, offset)}`,
 		],
 		"read",
 	);
@@ -33,11 +58,16 @@ export async function counted<T>(db: Database, query: SQL, limit: number, offset
 }
 
 export function jsonEach(db: Database, expr: SQL) {
+	if (db.dialect === "mssql") return sql`OPENJSON(${expr})`;
 	return db.dialect === "pg" ? sql`json_array_elements_text((${expr})::json)` : sql`json_each(${expr})`;
 }
 
 // Literal filtering (e.g. visit domains) is distinct from Shlink list search patterns.
 export function contains(db: Database, column: SQL, term: string) {
+	if (db.dialect === "mssql")
+		return term.length > 4000
+			? sql`dbo.ziptwig_long_match(lower(${column}), lower(${term}), 1) = 1`
+			: sql`CHARINDEX(lower(${term}), lower(${column})) > 0`;
 	return db.dialect === "pg"
 		? sql`strpos(lower(${column}), lower(${term})) > 0`
 		: sql`instr(lower(${column}), lower(${term})) > 0`;

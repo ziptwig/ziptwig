@@ -9,6 +9,8 @@ description: Use the ZipTwig CLI to import short URLs from Shlink, CSV, Bitly, Y
 
 Back up both sides. Rehearse on an empty, private ZipTwig database. Pass `--config` or `--sqlite-path` before the command, or supply `DATABASE_URL` securely for the **ZipTwig destination only**, never the source. PostgreSQL must already have the ZipTwig schema. The CLI writes as an administrator and cannot target D1. Match `--default-origin`, `--base-path` and `--timezone` to the intended deployment.
 
+For a native SQL Server destination, use a private `mssql://` `DATABASE_URL` for the separate ZipTwig database and confirm its schema was applied with `migrate:mssql` before importing. Keep the URL out of command arguments and logs. This selects the destination only; it does not add SQL Server as a source for Shlink key transfer.
+
 Confirm the target and data to transfer before writing. Run the interactive importer in a private terminal; prompts and output can contain credentials and URLs. In Docker use `docker exec -it ziptwig /usr/local/bin/ziptwig` in place of `./ziptwig` and ensure input files are accessible inside the container.
 
 ## Choose one source

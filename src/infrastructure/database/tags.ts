@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { restricted, type Scope } from "../../domain/identity/access";
 import type { Window } from "../../domain/shared/pagination";
 import { linkScope } from "./access";
-import { type Database, jsonEach, readPage } from "./connection";
+import { crossJson, type Database, jsonEach, readPage } from "./connection";
 import { searchMatcher } from "./search";
 
 interface TagStats {
@@ -25,7 +25,7 @@ export function readTags(db: Database, scope: Scope, filter: TagFilter, window: 
 	const { where, order } = tagClauses(db, filter);
 	const visible = restricted(scope)
 		? sql`JOIN (
-		SELECT DISTINCT j.value AS tag FROM links AS l CROSS JOIN ${jsonEach(db, sql`l.tags`)} AS j
+		SELECT DISTINCT j.value AS tag FROM links AS l ${crossJson(db, sql`l.tags`)} AS j
 		WHERE 1 = 1${linkScope(scope)}
 	) visible ON visible.tag = tags.name`
 		: sql.empty();
@@ -38,7 +38,8 @@ export function readTags(db: Database, scope: Scope, filter: TagFilter, window: 
 
 export function readTagStats(db: Database, scope: Scope, filter: TagFilter, window: Window) {
 	const { where, order } = tagClauses(db, filter);
-	let sort = sql`name`;
+	const name = sql`name`;
+	let sort = name;
 	if (filter.field === "shortUrlsCount") sort = sql`"shortUrlsCount"`;
 	if (filter.field === "visits") sort = sql`total`;
 	if (filter.field === "nonBotVisits") sort = sql`(coalesce(stats.total, 0) - coalesce(stats.bots, 0))`;
@@ -49,15 +50,19 @@ export function readTagStats(db: Database, scope: Scope, filter: TagFilter, wind
 		       coalesce(stats.total, 0) AS total, coalesce(stats.bots, 0) AS bots
 		FROM tags ${restricted(scope) ? sql`INNER` : sql`LEFT`} JOIN (
 			SELECT j.value AS tag, count(*) AS n, sum(l.total) AS total, sum(l.bots) AS bots
-			FROM links AS l CROSS JOIN ${jsonEach(db, sql`l.tags`)} AS j
+			FROM links AS l ${crossJson(db, sql`l.tags`)} AS j
 			WHERE 1 = 1${linkScope(scope)} GROUP BY j.value
 		) stats ON stats.tag = tags.name
-		${where} ORDER BY ${sort} ${order}, name ASC`,
+  ${where} ORDER BY ${sort} ${order}${sort === name ? sql.empty() : sql`, name ASC`}`,
 		window,
 	);
 }
 
 function collectTags(db: Database, elements: SQL, value: SQL, filter = sql.empty()) {
+	if (db.dialect === "mssql")
+		return sql`SELECT CONCAT(N'[',
+  STRING_AGG(CONVERT(nvarchar(max), N'"' + STRING_ESCAPE(${value}, 'json') + N'"'), N',')
+   WITHIN GROUP (ORDER BY CAST(j.[key] AS int)), N']') FROM ${elements} AS j ${filter}`;
 	return db.dialect === "pg"
 		? sql`SELECT coalesce(json_agg(${value} ORDER BY j.ordinality)::text, '[]')
 		      FROM ${elements} WITH ORDINALITY AS j(value, ordinality) ${filter}`
@@ -105,7 +110,10 @@ export async function renameTag(
 	const [found, renamed] = await db.batch(
 		[
 			existing,
-			sql`UPDATE OR IGNORE tags SET name = ${newName} WHERE name = ${oldName} RETURNING name`,
+			db.dialect === "mssql"
+				? sql`UPDATE tags SET name = ${newName} OUTPUT inserted.name
+    WHERE name = ${oldName} AND NOT EXISTS (SELECT 1 FROM tags WHERE name = ${newName})`
+				: sql`UPDATE OR IGNORE tags SET name = ${newName} WHERE name = ${oldName} RETURNING name`,
 			sql`UPDATE links SET tags = (${replacement}) WHERE NOT EXISTS (${existing}) AND EXISTS (${membership})`,
 		],
 		"write",

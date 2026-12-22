@@ -29,6 +29,7 @@ const settings: Record<string, string> = {
 	REDIS_SENTINEL_SERVICE: "",
 	CACHE_NAMESPACE: "Shlink",
 	REDIS_CACHE_ENABLED: "false",
+	MSSQL_POOL_SIZE: "8",
 	GEOLITE_DB_PATH: "",
 	GEOLITE_DOWNLOAD_URL: "",
 	TRUST_CF_CONNECTING_IP: "false",

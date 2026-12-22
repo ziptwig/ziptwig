@@ -5,6 +5,7 @@ import { validateCredentials } from "./src/domain/shared/configuration";
 import { basePath } from "./src/domain/shared/deployment";
 import { trackingExclusions } from "./src/domain/visits/address";
 import { hasManagedApiKeys, managedKeyLookup } from "./src/infrastructure/bun/database/api-keys";
+import { networkDatabase } from "./src/infrastructure/bun/database/network";
 import { postgres } from "./src/infrastructure/bun/database/postgres";
 import { localBinding, openDatabase } from "./src/infrastructure/bun/database/sqlite";
 import { withMaintenanceLock } from "./src/infrastructure/bun/maintenance-lock";
@@ -50,6 +51,8 @@ if (command === "health") {
 let { DATABASE_URL } = Bun.env;
 if (POSTGRES_PASSWORD_FILE) {
 	if (!DATABASE_URL) throw new Error("POSTGRES_PASSWORD_FILE requires DATABASE_URL.");
+	if (DATABASE_URL.startsWith("mssql://"))
+		throw new Error("POSTGRES_PASSWORD_FILE requires PostgreSQL.");
 	const url = new URL(DATABASE_URL);
 	const password = (await Bun.file(POSTGRES_PASSWORD_FILE).text()).replace(/\n+$/, "");
 	if (!password) throw new Error("Empty PostgreSQL password file.");
@@ -67,11 +70,14 @@ if (setup) {
 		process.exit(1);
 	}
 }
-if (command === "migrate:pg") {
-	const db = postgres(DATABASE_URL ?? "", 1);
+if (command === "migrate:pg" || command === "migrate:mssql") {
+	const mssql = command === "migrate:mssql";
+	if (mssql && !DATABASE_URL?.startsWith("mssql://"))
+		throw new Error("migrate:mssql requires a SQL Server DATABASE_URL.");
+	const db = mssql ? await networkDatabase(DATABASE_URL ?? "") : postgres(DATABASE_URL ?? "", 1);
 	try {
 		await withMaintenanceLock(Bun.env, "db:schema", () => db.migrate());
-		console.info("PostgreSQL migrations applied.");
+		console.info(mssql ? "SQL Server migrations applied." : "PostgreSQL migrations applied.");
 	} finally {
 		await db.close();
 	}
@@ -83,7 +89,7 @@ if (command !== undefined) {
 }
 if (API_KEY || Bun.env.API_KEYS) validateCredentials(API_KEY);
 const hosted = Boolean(Bun.env.VERCEL || Bun.env.AWS_LAMBDA_FUNCTION_NAME || Bun.env.K_SERVICE);
-if (hosted && !DATABASE_URL)
+if (hosted && !DATABASE_URL?.match(/^postgres(?:ql)?:\/\//))
 	throw new Error("Serverless instances require a durable PostgreSQL DATABASE_URL.");
 const origin = new URL(DEFAULT_ORIGIN || `http://127.0.0.1:${port}`);
 if (
@@ -103,12 +109,21 @@ const DISABLE_TRACKING_FROM = Bun.env.DISABLE_TRACKING_FROM
 const geoIp = await serverGeoIp(Bun.env);
 if (!DATABASE_URL && !SQLITE_PATH) await Bun.write(".local/.gitignore", "*\n");
 const DB = DATABASE_URL
-	? postgres(DATABASE_URL, Number(Bun.env.PG_POOL_SIZE || (hosted ? 2 : 8))).store
+	? (
+			await networkDatabase(
+				DATABASE_URL,
+				Number(
+					(DATABASE_URL.startsWith("mssql://") ? Bun.env.MSSQL_POOL_SIZE : Bun.env.PG_POOL_SIZE) ||
+						(hosted ? 2 : 8),
+				),
+			)
+		).store
 	: localBinding(openDatabase(SQLITE_PATH || ".local/ziptwig.sqlite"));
 if (!API_KEY && !(await hasManagedApiKeys(DB))) validateCredentials(API_KEY);
 const env = {
 	brokers: [redisPublisher(Bun.env), rabbitPublisher(Bun.env)].filter((send) => send !== undefined),
-	queryCache: hosted ? undefined : redisQueryCache(Bun.env),
+	queryCache:
+		!hosted && (DB.dialect === "sqlite" || DB.dialect === "pg") ? redisQueryCache(Bun.env) : undefined,
 	trackPage: liveMatomo(Bun.env),
 	...settings,
 	API_KEY,

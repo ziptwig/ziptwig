@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { postgres } from "../../infrastructure/bun/database/postgres";
+import { networkDatabase } from "../../infrastructure/bun/database/network";
 import { schemaExists } from "../../infrastructure/bun/database/schema";
 import { localBinding, openDatabase } from "../../infrastructure/bun/database/sqlite";
 import { withMaintenanceLock } from "../../infrastructure/bun/maintenance-lock";
@@ -56,33 +56,36 @@ export async function runConsole(argv: string[], url?: string) {
 		const path = Bun.env.SQLITE_PATH || ".local/ziptwig.sqlite";
 		if (!url && !Bun.env.SQLITE_PATH && !existsSync(".local"))
 			await Bun.write(".local/.gitignore", "*\n");
-		const pg = url ? postgres(url, 1) : undefined;
+		const remote = url ? await networkDatabase(url) : undefined;
 		try {
 			if (schema) {
 				const message = await withMaintenanceLock(Bun.env, "db:schema", async (lease) => {
-					const existed = !pg && existsSync(path) && Bun.file(path).size > 0;
+					const existed = !remote && existsSync(path) && Bun.file(path).size > 0;
 					const existing =
 						name === "db:create" &&
-						(pg ? (await pg.store.first<{ present: boolean }>(schemaExists))?.present : existed);
-					if (!pg) openDatabase(path).close();
+						(remote
+							? (await remote.store.first<{ present: boolean }>(schemaExists(remote.store.dialect)))
+									?.present
+							: existed);
+					if (!remote) openDatabase(path).close();
 					if (existing)
 						return 'Database already exists. Run "db:migrate" command to make sure it is up to date.';
 					io.print(name === "db:create" ? "Creating database tables..." : "Migrating database...");
 					if (lease) await lease.verify();
-					await pg?.migrate();
+					await remote?.migrate();
 					return name === "db:create" ? "Database properly created!" : "Database properly migrated!";
 				});
 				io.print(block("OK", message));
 				return 0;
 			}
-			using sqlite = pg ? undefined : openDatabase(path);
-			const db = pg?.store ?? (sqlite && localBinding(sqlite));
+			using sqlite = remote ? undefined : openDatabase(path);
+			const db = remote?.store ?? (sqlite && localBinding(sqlite));
 			if (!db || !action) throw new Error("No database connection.");
 			await action.run({ ...input, ...io, ...management(db), db, env: Bun.env });
 			return 0;
 		} finally {
 			io.finish();
-			await pg?.close();
+			await remote?.close();
 		}
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "Command failed.";

@@ -3,11 +3,11 @@ import type { Creation, LinkFields, LinkInsert, SavedLink } from "../../../appli
 import type { Scope } from "../../../domain/identity/access";
 import type { Link } from "../../../domain/links/link";
 import { linkScope } from "../access";
-import { type Database, jsonEach } from "../connection";
+import { changed, type Database, exactCode, jsonEach, pageLimit } from "../connection";
 
 export function findStoredLink(db: Database, domain: string, code: string, scope: Scope) {
 	return db.first<Link>(
-		sql`SELECT * FROM links WHERE domain = ${domain} AND code = ${code}${linkScope(scope)}`,
+		sql`SELECT * FROM links WHERE domain = ${domain} AND ${exactCode(db, sql`${code}`)}${linkScope(scope)}`,
 	);
 }
 
@@ -19,7 +19,7 @@ function reusableLink(
 	scope: Scope,
 ) {
 	const clauses: SQL[] = [];
-	if (custom !== null) clauses.push(sql`code = ${custom}`);
+	if (custom !== null) clauses.push(exactCode(db, sql`${custom}`));
 	if (domain) clauses.push(sql`domain = ${domain}`);
 	for (const column of ["long_url", "max_visits", "valid_since", "valid_until"] as const) {
 		const value = fields[column];
@@ -28,9 +28,11 @@ function reusableLink(
 	const tags = fields.tags;
 	if (tags && tags !== "[]") {
 		const sameLength =
-			db.dialect === "pg"
-				? sql`json_array_length(links.tags::json) = json_array_length(${tags}::json)`
-				: sql`json_array_length(links.tags) = json_array_length(${tags})`;
+			db.dialect === "mssql"
+				? sql`(SELECT COUNT(*) FROM OPENJSON(links.tags)) = (SELECT COUNT(*) FROM OPENJSON(${tags}))`
+				: db.dialect === "pg"
+					? sql`json_array_length(links.tags::json) = json_array_length(${tags}::json)`
+					: sql`json_array_length(links.tags) = json_array_length(${tags})`;
 		clauses.push(
 			sameLength,
 			sql`NOT EXISTS (
@@ -39,7 +41,7 @@ function reusableLink(
 			)`,
 		);
 	}
-	return sql`SELECT * FROM links WHERE ${sql.join(clauses, sql` AND `)}${linkScope(scope)} ORDER BY id LIMIT 1`;
+	return sql`SELECT * FROM links WHERE ${sql.join(clauses, sql` AND `)}${linkScope(scope)} ORDER BY id ${pageLimit(db, 1)}`;
 }
 
 export function findReusableLink(db: Database, { fields, domain, custom }: Creation, scope: Scope) {
@@ -62,6 +64,16 @@ export async function insertLink(
 	}
 	const into = sql`INSERT INTO links (${sql.join(columns.map(sql.identifier), sql`, `)})`;
 	const params = sql.join(parameters, sql`, `);
+	if (db.dialect === "mssql") {
+		const match = reuse && reusableLink(db, fields, domain, reuse.custom, scope);
+		const insert = sql`${into} SELECT ${params} WHERE NOT EXISTS (
+   SELECT 1 FROM links WHERE domain = ${domain} AND ${exactCode(db, sql`${code}`)}
+  )${match ? sql` AND NOT EXISTS (${match})` : sql.empty()};
+  SELECT * FROM links WHERE id = SCOPE_IDENTITY()`;
+		const [[created], existing] = await db.batch<Link>(match ? [insert, match] : [insert]);
+		if (created) return { kind: "created", link: created };
+		return existing?.[0] ? { kind: "existing", link: existing[0] } : null;
+	}
 	const returning = sql`ON CONFLICT (domain, code) DO NOTHING RETURNING *`;
 	if (!reuse) {
 		const [created] = await db.all<Link>(sql`${into} VALUES (${params}) ${returning}`);
@@ -87,11 +99,16 @@ export async function updateStoredLink(
 	const assignments = Object.entries(fields).map(
 		([field, value]) => sql`${sql.identifier(field)} = ${value}`,
 	);
-	const [updated] = await db.all<Link>(sql`
-		UPDATE links SET ${sql.join(assignments, sql`, `)}
-		WHERE domain = ${domain} AND code = ${code}${linkScope(scope)} RETURNING *
-	`);
-	return updated ?? null;
+	const update = sql`UPDATE links SET ${sql.join(assignments, sql`, `)}
+  WHERE domain = ${domain} AND ${exactCode(db, sql`${code}`)}${linkScope(scope)}`;
+	if (db.dialect === "mssql") {
+		const [[updated]] = await db.batch<Link>([
+			sql`${update}; SELECT * FROM links
+   WHERE @@ROWCOUNT > 0 AND domain = ${domain} AND ${exactCode(db, sql`${code}`)}`,
+		]);
+		return updated ?? null;
+	}
+	return db.first<Link>(sql`${update} RETURNING *`);
 }
 
 export async function deleteStoredLink(
@@ -103,8 +120,13 @@ export async function deleteStoredLink(
 ): Promise<boolean> {
 	const limit =
 		threshold === null ? sql.empty() : sql` AND total < CAST(${threshold} AS DOUBLE PRECISION)`;
-	const [deleted] = await db.all(sql`
-		DELETE FROM links WHERE domain = ${domain} AND code = ${code}${linkScope(scope)}${limit} RETURNING id
-	`);
+	const deleted = await db.first(
+		changed(
+			db,
+			sql`DELETE FROM links WHERE domain = ${domain}
+  AND ${exactCode(db, sql`${code}`)}${linkScope(scope)}${limit}`,
+			sql`id`,
+		),
+	);
 	return Boolean(deleted);
 }

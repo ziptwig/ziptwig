@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import type { RedirectLink } from "../../application/redirects/resolve";
 import type { Link } from "../../domain/links/link";
 import { isRecord } from "../../domain/shared/validation";
-import type { Database } from "./connection";
+import { type Database, exactCode, pageLimit } from "./connection";
 import { type QueryCache, readCachedQuery } from "./query-cache";
 
 function available(now: string) {
@@ -12,7 +12,8 @@ function available(now: string) {
 }
 
 function matchCode(db: Database, code: SQL, loose: boolean) {
-	if (!loose) return sql`code = ${code}`;
+	if (!loose) return exactCode(db, code);
+	if (db.dialect === "mssql") return sql`LOWER(code) = LOWER(${code})`;
 	return db.dialect === "pg"
 		? sql`lower(code COLLATE "C") = lower(${code} COLLATE "C")`
 		: sql`code = ${code} COLLATE NOCASE`;
@@ -29,7 +30,7 @@ export function findRedirectLink(
 	// Resolve the host before checking availability: a disabled override must not fall through.
 	return db.first<RedirectLink>(sql`SELECT id, long_url, forward_query, rules FROM (
 		SELECT id, long_url, forward_query, rules, max_visits, total, valid_since, valid_until
-		FROM links WHERE domain IN (${domain}, '') AND ${match} ORDER BY domain DESC LIMIT 1
+		FROM links WHERE domain IN (${domain}, '') AND ${match} ORDER BY domain DESC ${pageLimit(db, 1)}
 	) AS candidate WHERE ${available(now)}`);
 }
 
@@ -44,8 +45,9 @@ export function findExtraPathRedirectLink(
 	// Without a case-insensitive index, scan each domain's links once rather than
 	// scanning it for every offset. Keep only the host-preferred id per length.
 	if (loose) {
-		const size = sql`length(code)`;
-		const match = matchCode(db, sql`substr(${path}, 1, ${size})`, true);
+		const substring = db.dialect === "mssql" ? sql`SUBSTRING` : sql`substr`;
+		const size = db.dialect === "mssql" ? sql`LEN(code)` : sql`length(code)`;
+		const match = matchCode(db, sql`${substring}(${path}, 1, ${size})`, true);
 		const maxSize = path.length - Number(!includeFull);
 		return db.first<RedirectLink & { size: number }>(sql`
 			SELECT id, long_url, forward_query, rules, prefix.size FROM (
@@ -53,10 +55,10 @@ export function findExtraPathRedirectLink(
 					MAX(CASE WHEN domain <> '' THEN id END), MAX(CASE WHEN domain = '' THEN id END)
 				) AS link_id FROM links
 				WHERE domain IN (${domain}, '') AND ${size} <= ${maxSize}
-				AND substr(${path}, ${size} + 1, 1) IN ('/', '') AND ${match}
+				AND ${substring}(${path}, ${size} + 1, 1) IN ('/', '') AND ${match}
 				GROUP BY ${size}
 			) AS prefix JOIN links ON links.id = prefix.link_id
-			WHERE ${available(now)} ORDER BY prefix.size LIMIT 1`);
+			WHERE ${available(now)} ORDER BY prefix.size ${pageLimit(db, 1)}`);
 	}
 
 	// Pass offsets, not copies of every prefix. Each candidate uses the same indexed
@@ -68,21 +70,29 @@ export function findExtraPathRedirectLink(
 	if (includeFull) offsets.push(path.length);
 	const positions = JSON.stringify(offsets);
 	const prefixes =
-		db.dialect === "pg"
-			? sql`SELECT value::integer AS size FROM json_array_elements_text(${positions}::json)`
-			: sql`SELECT value AS size FROM json_each(${positions})`;
-	const match = matchCode(db, sql`substr(${path}, 1, prefix.size)`, false);
+		db.dialect === "mssql"
+			? sql`SELECT CAST(value AS int) AS size FROM OPENJSON(${positions})`
+			: db.dialect === "pg"
+				? sql`SELECT value::integer AS size FROM json_array_elements_text(${positions}::json)`
+				: sql`SELECT value AS size FROM json_each(${positions})`;
+	const match = matchCode(
+		db,
+		db.dialect === "mssql"
+			? sql`SUBSTRING(${path}, 1, prefix.size)`
+			: sql`substr(${path}, 1, prefix.size)`,
+		false,
+	);
 	return db.first<RedirectLink & { size: number }>(sql`
 		SELECT id, long_url, forward_query, rules, prefix.size FROM (${prefixes}) AS prefix
 		JOIN links ON links.id = (
-			SELECT id FROM links WHERE domain IN (${domain}, '') AND ${match} ORDER BY domain DESC LIMIT 1
+			SELECT id FROM links WHERE domain IN (${domain}, '') AND ${match} ORDER BY domain DESC ${pageLimit(db, 1)}
 		)
-		WHERE ${available(now)} ORDER BY prefix.size LIMIT 1`);
+		WHERE ${available(now)} ORDER BY prefix.size ${pageLimit(db, 1)}`);
 }
 
 export function crawlableCodes(db: Database, after: string, cache?: QueryCache) {
 	const query = sql`SELECT DISTINCT code FROM links
-		WHERE crawlable = 1 AND code > ${after} ORDER BY code LIMIT 1000`;
+		WHERE crawlable = 1 AND code > ${after} ORDER BY code ${pageLimit(db, 1000)}`;
 	return readCachedQuery(
 		db,
 		cache,
@@ -151,6 +161,13 @@ export function insertLinkedVisit(
 	visit: VisitDetails,
 	remoteAddr: string | null,
 ) {
+	// Hold the update lock through the trigger's counter mutation, even under read-committed snapshot.
+	if (db.dialect === "mssql")
+		return db.first<{ id: number }>(sql`DECLARE @visit TABLE(id bigint);
+  ${insertVisit} OUTPUT inserted.id INTO @visit
+  SELECT id, domain, NULL, ${visitValues(visit)}, ${remoteAddr} FROM links WITH (UPDLOCK, HOLDLOCK)
+  WHERE id = ${id} AND ${available(visit.date)};
+  SELECT id FROM @visit`);
 	// PG locks and rechecks the link before the trigger increments the same row.
 	// SQLite serializes the whole write statement.
 	const lock = db.dialect === "pg" ? sql`FOR UPDATE` : sql.empty();
@@ -164,6 +181,9 @@ export function findVisitedLink(db: Database, id: number) {
 }
 
 export function replaceRedirectRules(db: Database, id: number, encoded: string) {
+	if (db.dialect === "mssql")
+		return db.first<Pick<Link, "long_url">>(sql`DECLARE @link TABLE(long_url nvarchar(max));
+  UPDATE links SET rules = ${encoded} OUTPUT inserted.long_url INTO @link WHERE id = ${id}; SELECT long_url FROM @link`);
 	return db.first<Pick<Link, "long_url">>(sql`UPDATE links SET rules = ${encoded} WHERE id = ${id}
 		RETURNING long_url`);
 }

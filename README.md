@@ -23,7 +23,7 @@
 
 Give a campaign a short address like `go.example.org/summer`. You can change its destination without reprinting a QR code, send visitors to different pages by country or device, and track visits. You choose which visit data to keep.
 
-The server and CLI ship in one executable. Start with SQLite on a single host, use PostgreSQL across instances, or run on Cloudflare Workers with D1. No separate dashboard is required.
+The server and CLI ship in one executable. Start with SQLite on a single host, use PostgreSQL or [SQL Server](docs/deploy/index.md#sql-server-migrations) across instances, or run on Cloudflare Workers with D1. No separate dashboard is required.
 
 ## Install ZipTwig
 

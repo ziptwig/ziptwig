@@ -10,6 +10,8 @@ Identify the credential source before changing access. Do not request or print s
 - `API_KEY` and `API_KEYS` are deployment secrets. The CLI neither lists nor changes them. Use the deployment's secret manager and restart or redeploy only when authorized. Workers with D1 use environment bindings, not the native CLI.
 - For managed keys, verify the target and credential source. Before the command, pass the server’s `--config` file or existing absolute `--sqlite-path` and matching `--default-origin`. For PostgreSQL use the securely configured `DATABASE_URL`. The binary ignores `.env`; a new working directory can silently select a new SQLite database. The CLI acts as an administrator.
 
+On native SQL Server, confirm the private `mssql://` `DATABASE_URL` targets the same migrated ZipTwig database as the server before listing or changing managed keys. If the connection secret is missing, stop rather than opening SQLite. Keep it out of command arguments and output.
+
 ## Inspect and scope
 
 Run `./ziptwig api-key:list` to inspect managed key names, roles, status and expiry. Use `./ziptwig help api-key:generate` for syntax. Confirm the requested identity, permissions and expiry before issuing a key.

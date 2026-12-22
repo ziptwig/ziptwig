@@ -21,32 +21,44 @@ function insertKey(key: ShlinkKey) {
 		)`;
 }
 
-function assignOwners(batch: SQL[], keys: ShlinkKey[], owners: ShlinkOwner[]) {
+function assignOwners(batch: SQL[], keys: ShlinkKey[], owners: ShlinkOwner[], mssql: boolean) {
 	const names = new Map(keys.map((key) => [key.id, key.name]));
 	// LEFT JOIN + NOT NULL turns missing, ambiguous or differently owned targets into
 	// a rollback. Use the source code, not a local code generated on collision.
-	batch.push(
-		sql`CREATE TEMP TABLE shlink_owners (link_id BIGINT NOT NULL PRIMARY KEY, key_id TEXT NOT NULL)`,
-	);
+	if (!mssql)
+		batch.push(
+			sql`CREATE TEMP TABLE shlink_owners (link_id BIGINT NOT NULL PRIMARY KEY, key_id TEXT NOT NULL)`,
+		);
 	for (let start = 0; start < owners.length; start += 500) {
 		const values: SQL[] = [];
 		for (let i = start; i < Math.min(start + 500, owners.length); i++) {
 			const { code, domain, longUrl, keyId } = owners[i];
 			values.push(sql`(${code}, ${domain ?? ""}, ${longUrl}, ${names.get(keyId) ?? null})`);
 		}
-		batch.push(sql`WITH incoming(code, domain, url, name) AS (VALUES ${sql.join(values, sql`, `)})
-			INSERT INTO shlink_owners(link_id, key_id)
-			SELECT l.id, k.key_id FROM incoming i
+		const tuples = sql.join(values, sql`, `);
+		const into = mssql
+			? sql`DECLARE @owners TABLE (link_id int NOT NULL PRIMARY KEY, key_id nvarchar(36) NOT NULL);
+   INSERT INTO @owners(link_id, key_id) SELECT l.id, k.key_id FROM (VALUES ${tuples}) i(code, domain, url, name)`
+			: sql`WITH incoming(code, domain, url, name) AS (VALUES ${tuples})
+    INSERT INTO shlink_owners(link_id, key_id) SELECT l.id, k.key_id FROM incoming i`;
+		batch.push(sql`${into}
 			LEFT JOIN ziptwig_api_keys k ON k.name = i.name
 			LEFT JOIN links l ON l.import_source = 'shlink' AND l.import_code = i.code
 				AND l.domain = i.domain AND l.long_url = i.url AND l.api_key_name IS NULL
-				AND (l.managed_api_key_id IS NULL OR l.managed_api_key_id = k.key_id)`);
+    AND (l.managed_api_key_id IS NULL OR l.managed_api_key_id = k.key_id)
+    ${
+			mssql
+				? sql`; UPDATE l SET managed_api_key_id = o.key_id FROM links l JOIN @owners o ON o.link_id = l.id
+     WHERE l.managed_api_key_id IS NULL`
+				: sql.empty()
+		}`);
 	}
-	batch.push(
-		sql`UPDATE links SET managed_api_key_id = o.key_id FROM shlink_owners o
+	if (!mssql)
+		batch.push(
+			sql`UPDATE links SET managed_api_key_id = o.key_id FROM shlink_owners o
 			WHERE links.id = o.link_id AND links.managed_api_key_id IS NULL`,
-		sql`DROP TABLE shlink_owners`,
-	);
+			sql`DROP TABLE shlink_owners`,
+		);
 }
 
 export async function importShlinkAccess(db: Database, keys: ShlinkKey[], owners: ShlinkOwner[]) {
@@ -58,9 +70,13 @@ export async function importShlinkAccess(db: Database, keys: ShlinkKey[], owners
 	for (const key of keys) batch.push(insertKey(key));
 	for (const domain of new Set(keys.map((key) => key.domain))) {
 		if (domain !== null)
-			batch.push(sql`INSERT INTO domains (domain) VALUES (${domain}) ON CONFLICT DO NOTHING`);
+			batch.push(
+				db.dialect === "mssql"
+					? sql`INSERT INTO domains (domain) SELECT ${domain} WHERE NOT EXISTS (SELECT 1 FROM domains WHERE domain = ${domain})`
+					: sql`INSERT INTO domains (domain) VALUES (${domain}) ON CONFLICT DO NOTHING`,
+			);
 	}
-	if (owners.length) assignOwners(batch, keys, owners);
+	if (owners.length) assignOwners(batch, keys, owners, db.dialect === "mssql");
 	try {
 		await db.batch(batch);
 	} catch {

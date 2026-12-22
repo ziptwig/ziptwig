@@ -14,7 +14,7 @@ curl -i http://127.0.0.1:8787/rest/health
 
 - **Connection refused:** Check the server’s startup output, `HOST` and `PORT`. The compiled server reads exported variables, not `.env`. If another process uses port 8787, set `PORT` to an unused port, update `DEFAULT_ORIGIN` to match and restart.
 - **404 or an HTML page:** Check `BASE_PATH` and the proxy route. Use `/rest/health` for the readiness check; the versioned `/rest/v1/health`, `/rest/v2/health`, and `/rest/v3/health` aliases also work. Requesting `/` does not open a dashboard.
-- **503:** Check that the database is reachable and the default domain is ready. Verify the SQLite directory is writable, the [PostgreSQL migration](/deploy/#postgresql-migrations) ran against the intended database, or the [Worker binding](/deploy/cloud#cloudflare-workers-and-d1) points to the migrated D1 database.
+- **503:** Check that the database is reachable and the default domain is ready. Verify the SQLite directory is writable, the [PostgreSQL](/deploy/#postgresql-migrations) or [SQL Server](/deploy/#sql-server-migrations) migration ran against the intended database, or the [Worker binding](/deploy/cloud#cloudflare-workers-and-d1) points to the migrated D1 database.
 
 ## The API rejects my request
 
@@ -48,7 +48,7 @@ This shows `Location` without following the redirect or recording a visit. If th
 
 ## Links disappeared after a restart
 
-Check the working directory and `SQLITE_PATH`, the Compose project and volume names, or the selected PostgreSQL database or D1 binding. A new empty database can pass a health check. Keep the old storage intact and follow [the recovery guide](/deploy/#back-up-and-roll-back) before changing any data.
+Check the working directory and `SQLITE_PATH`, the Compose project and volume names, or the selected database or D1 binding. A new empty database can pass a health check. Keep the old storage intact and follow [the recovery guide](/deploy/#back-up-and-roll-back) before changing any data.
 
 ## The CLI lists different links than the API
 

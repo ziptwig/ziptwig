@@ -41,6 +41,20 @@ export async function patchDomainRedirects(
 			: sql` WHERE EXISTS (
 		SELECT 1 FROM links WHERE domain <> '' AND domain = ${domain}${linkScope(scope)}
 	)`;
+	if (db.dialect === "mssql") {
+		const assignments = columns.map((column, i) => sql`${column} = ${values[i]}`);
+		const statements = [
+			sql`IF EXISTS (SELECT 1 ${permitted}) BEGIN
+   UPDATE domains SET ${sql.join(assignments, sql`, `)} WHERE domain = ${domain};
+   IF @@ROWCOUNT = 0 INSERT INTO domains (${sql.join(columns, sql`, `)}) VALUES (${sql.join(values, sql`, `)});
+   SELECT ${redirects} FROM domains WHERE domain = ${domain}; END`,
+		];
+		if (domain === "" && defaultAuthority !== undefined && scope.author === undefined)
+			statements.push(sql`INSERT INTO ziptwig_domain_ids (authority) SELECT ${defaultAuthority}
+    WHERE NOT EXISTS (SELECT 1 FROM ziptwig_domain_ids WHERE authority = ${defaultAuthority})`);
+		const [[result]] = await db.batch<DomainRedirects>(statements);
+		return result ?? null;
+	}
 	// Updating supplied columns only also preserves concurrent patches of different fields.
 	const update = sql`
 		INSERT INTO domains (${sql.join(columns, sql`, `)}) SELECT ${sql.join(values, sql`, `)}${permitted}
@@ -72,6 +86,10 @@ export function listDomains(db: Database, scope: Scope) {
 export async function deleteVisits(db: Database, linkId: number | null): Promise<number> {
 	const where = linkId === null ? sql`link_id IS NULL` : sql`link_id = ${linkId}`;
 	const deletion = sql`DELETE FROM visits WHERE ${where}`;
+	if (db.dialect === "mssql") {
+		const count = await db.first<{ n: number }>(sql`${deletion}; SELECT @@ROWCOUNT AS n`);
+		return count?.n ?? 0;
+	}
 	if (db.dialect === "pg") {
 		const [count] = await db.all<{ n: number | string }>(sql`
 			WITH deleted AS (${deletion} RETURNING 1) SELECT count(*) AS n FROM deleted

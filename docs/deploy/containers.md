@@ -46,6 +46,8 @@ The override removes the SQLite mount. It provides the password to PostgreSQL, t
 
 The base Compose file explicitly clears `DATABASE_URL`; setting it in `.env.runtime` does not select external PostgreSQL. The supplied override selects its own `postgres` service. To use external PostgreSQL with containers, configure a `DATABASE_URL` for the HTTP image in your own container configuration and [run the migration](/deploy/#postgresql-migrations) from a trusted host first.
 
+For [SQL Server](/deploy/#sql-server-migrations), use your own container configuration rather than either supplied Compose setup. Inject `DATABASE_URL` as a secret in the container environment and apply the SQL Server migration before starting the app.
+
 ## Upgrade from PostgreSQL 18
 
 Changing the image tag is not a [PostgreSQL major upgrade](https://www.postgresql.org/docs/19/upgrading.html). The PostgreSQL 19 image refuses to start on the old volume. ZipTwig’s `migrate:pg` updates the application schema, not the database engine.

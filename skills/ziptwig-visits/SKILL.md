@@ -7,6 +7,8 @@ description: Use ZipTwig to report on visits by link, tag, domain or orphan type
 
 Use the server's executable and database configuration. The CLI has administrator access, not API key scopes. Verify the private `DATABASE_URL` for PostgreSQL or the existing `--sqlite-path` for SQLite before reading data. A different working directory can create an empty `.local/ziptwig.sqlite`. Match `--default-origin` and `--timezone`. Put runtime flags or `--config /private/ziptwig.json` before the command; put report options after it. For D1 or scoped access, use the HTTP reporting API instead.
 
+On native SQL Server, verify the private `mssql://` `DATABASE_URL` selects the same migrated ZipTwig database as the server before reporting or exporting. If the connection secret is missing, stop rather than interpreting an empty SQLite database as zero visits. Keep the URL out of command arguments and output.
+
 ## Choose the narrowest report
 
 Run `./ziptwig help short-url:visits` or substitute the relevant command. The following arguments go after `./ziptwig`:

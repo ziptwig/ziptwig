@@ -44,7 +44,7 @@ See the [API reference](/api/) for paths and more query options.
 
 ### Export or delete visit history
 
-To export the `article` visits from SQLite or PostgreSQL without following the short URL, run the [native CLI](/cli/#choose-the-database-first) against the same database. Write the CSV to a private directory:
+To export the `article` visits from SQLite, PostgreSQL or SQL Server without following the short URL, run the [native CLI](/cli/#choose-the-database-first) against the same database. Write the CSV to a private directory:
 
 ```sh
 umask 077

@@ -75,6 +75,10 @@ docker pull valkey/valkey:8.1-alpine@sha256:082126f460d612af52b7266ca1b20e870a2f
 ZIPTWIG_QUERY_CACHE_INTEGRATION=valkey bun --no-env-file test test/e2e/deployment/query-cache.test.ts
 ```
 
+## Test SQL Server storage
+
+Use a disposable SQL Server 2022 Developer instance bound only to `127.0.0.1`. Export the mapped port as `ZIPTWIG_MSSQL_TEST_PORT` and the disposable `sa` password as `ZIPTWIG_MSSQL_TEST_PASSWORD`. Run `bun --no-env-file test ./test/integration/database/sqlserver.test.ts`. Each integration case creates and drops a separate database. Without either variable, only the configuration check runs. Remove the instance and unset both variables afterwards.
+
 ## Compare with Shlink
 
 Use a local Docker socket, Docker Compose v2.24.4 or newer and disposable data. The comparison harness uses the exact PostgreSQL image pinned in the Compose override. Pull both images before starting the database matrix:

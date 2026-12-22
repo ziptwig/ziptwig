@@ -20,8 +20,9 @@ Use `true` or `false` for switches. Leave optional settings unset to use their d
 | `BASE_PATH` | Empty by default. `/go` mounts **all** routes under `/go`, including `/go/rest/health`. Keep the prefix at the proxy. |
 | `HOST`, `PORT` | Standalone listener: `127.0.0.1` and `8787`. The HTTP container listens on port `8080` internally. Changing the public origin does not change the listener. |
 | `SQLITE_PATH` | Standalone SQLite file, default `.local/ziptwig.sqlite` relative to the working directory. Use a persistent volume in containers. |
-| `DATABASE_URL` | Selects PostgreSQL. [Migrate first](/deploy/#postgresql-migrations). Required on Vercel and Lambda. Workers use the `DB` binding instead. |
+| `DATABASE_URL` | Selects [PostgreSQL](/deploy/#postgresql-migrations) or [SQL Server](/deploy/#sql-server-migrations). Migrate first. Provide it through a private environment or protected environment file loaded by your process manager; there is no URL flag. Vercel and Lambda require PostgreSQL. Workers use the `DB` binding instead. |
 | `PG_POOL_SIZE` | Maximum PostgreSQL connections per instance: 8 standalone, 2 on Lambda or Vercel. |
+| `--mssql-pool-size` (`MSSQL_POOL_SIZE`) | Maximum SQL Server connections per standalone server process, default 8. |
 | `POSTGRES_PASSWORD_FILE` | Native executable only. Reads a password from a file and replaces the password in `DATABASE_URL` for the process. A nonempty URL and password file are required when using this setting. The supplied PostgreSQL Compose override sets it for you. |
 | `TIMEZONE` | `UTC`. Use an IANA name such as `Europe/Warsaw` for local date parsing, report filters, and display. This does not change stored instants. Send an explicit offset when clocks change. |
 
@@ -93,7 +94,7 @@ Redis uses classic Pub/Sub with the original [Shlink event channels](/guide/anal
 
 ## Shared query cache
 
-On a persistent Bun server, start ZipTwig with `--redis-cache-enabled=true` and a [Redis connection](#redis-connection). The cache is off by default and independent of `--redis-pub-sub-enabled`. Workers and hosted mode do not use it.
+On a persistent Bun server with SQLite or PostgreSQL, start ZipTwig with `--redis-cache-enabled=true` and a [Redis connection](#redis-connection). The cache is off by default and independent of `--redis-pub-sub-enabled`. Workers and hosted mode do not use it.
 
 ```sh
 ./ziptwig --redis-cache-enabled=true --redis-servers=rediss://redis.example.com:6379 \
@@ -149,7 +150,7 @@ For example, to refresh an SQLite deployment's shared GeoLite file over a creden
 
 - If another `visit:locate` is already running in the same namespace, the new command skips and exits with status `2`.
 - Server startup, the installer, `visit:download-db` and the refresh step in `visit:locate` wait for the same lease and recheck the file after acquiring it. This avoids downloading the same archive twice when processes share the target file.
-- Installer initialization and explicit `db:create`, `db:migrate` and `migrate:pg` calls wait for a separate, shared schema lease. Database transactions still protect migrations.
+- Installer initialization and explicit `db:create`, `db:migrate`, `migrate:mssql` and `migrate:pg` calls wait for a separate, shared schema lease. Database transactions still protect migrations.
 
 Blocking commands retry contention for up to three minutes. The owner renews its 30-second lease while working. If ZipTwig cannot confirm the lease, the command fails rather than starting or proceeding to the next protected step. It cannot undo completed changes or interrupt a database operation already in progress.
 
