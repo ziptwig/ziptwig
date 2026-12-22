@@ -65,7 +65,7 @@ for (const state of ["CLI-created", "journaled"]) {
 			}
 			using upgraded = openDatabase(path);
 			expect(upgraded.query("SELECT COUNT(*) AS entries FROM __drizzle_migrations").get()).toEqual({
-				entries: 1,
+				entries: 2,
 			});
 			expect(
 				upgraded

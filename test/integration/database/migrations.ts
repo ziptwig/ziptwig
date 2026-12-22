@@ -33,6 +33,17 @@ export async function checkPostgresMigrations() {
 				const [key] = await data`SELECT name FROM ziptwig_api_keys`;
 				if (link?.long_url !== "https://go.test" || key?.name !== "operator")
 					throw new Error(`PostgreSQL lost records after ${state} migration`);
+
+				const [{ revision: before }] = await data`
+					SELECT revision FROM ziptwig_query_revisions WHERE name = 'robots-codes'`;
+				await data`UPDATE links SET crawlable = 1 WHERE code = 'keep'`;
+				const [{ revision: after }] = await data`
+					SELECT revision FROM ziptwig_query_revisions WHERE name = 'robots-codes'`;
+				if (before === after) throw new Error("PostgreSQL retained a stale query revision");
+				await first.migrate();
+				const [{ revision: replayed }] = await data`
+					SELECT revision FROM ziptwig_query_revisions WHERE name = 'robots-codes'`;
+				if (after !== replayed) throw new Error("PostgreSQL reset the query revision on replay");
 			} finally {
 				await Promise.all([first.close(), second.close()]);
 			}

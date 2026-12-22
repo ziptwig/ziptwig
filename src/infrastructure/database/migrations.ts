@@ -1,7 +1,8 @@
 import schema from "../../../migrations/0001_schema.sql" with { type: "text" };
+import queryRevisions from "../../../migrations/0002_query_revisions.sql" with { type: "text" };
 
 // Bun's standalone executable has no migration directory to read at runtime.
-export const sqliteMigrationFiles = [schema];
+export const sqliteMigrationFiles = [schema, queryRevisions];
 
 export function migrationStatements(source: string) {
 	return source.split("--> statement-breakpoint");

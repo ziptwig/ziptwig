@@ -67,6 +67,14 @@ ZIPTWIG_REDIS_INTEGRATION=1 bun --no-env-file test test/integration/services/red
 
 By default the tests run the native server from source. After `bun run build`, add `ZIPTWIG_REDIS_RUNTIME=binary` to the test command to exercise the compiled executable instead.
 
+The shared query cache has a separate deployment test. Run it against the pinned Redis image above, or pull the pinned Valkey image and select `valkey`:
+
+```sh
+ZIPTWIG_QUERY_CACHE_INTEGRATION=redis bun --no-env-file test test/e2e/deployment/query-cache.test.ts
+docker pull valkey/valkey:8.1-alpine@sha256:082126f460d612af52b7266ca1b20e870a2f03487c680fabd1d6c053f6d2d6b1
+ZIPTWIG_QUERY_CACHE_INTEGRATION=valkey bun --no-env-file test test/e2e/deployment/query-cache.test.ts
+```
+
 ## Compare with Shlink
 
 Use a local Docker socket, Docker Compose v2.24.4 or newer and disposable data. The comparison harness uses the exact PostgreSQL image pinned in the Compose override. Pull both images before starting the database matrix:

@@ -79,6 +79,8 @@ Redis and RabbitMQ delivery are available on a persistent Bun server, not a Work
 
 ### Redis connection
 
+These settings apply to both Pub/Sub and the optional shared query cache.
+
 | Redis topology | Native settings |
 | --- | --- |
 | Standalone | `--redis-servers=redis://redis.example.com:6379`. Use `?database=2` (or `/2`) to select a database. Unix sockets use `unix:///path/to/redis.sock`. |
@@ -88,6 +90,22 @@ Redis and RabbitMQ delivery are available on a persistent Bun server, not a Work
 `--redis-servers` accepts only credential-free URLs. For standalone, Cluster seed or Sentinel authentication, omit that flag and inject `REDIS_SERVERS` privately with credentials in each URL (percent-encode reserved characters). Prefer `rediss://` (also `tls://`) over `redis://` (also `tcp://`) for network connections. In Sentinel mode, TLS protects discovery only; as in Shlink 5.2.1, the connection to the primary is unencrypted, so keep it on a trusted private network. The Sentinel account must allow discovery and subscribe to `+switch-master` to follow promotions. Do not enable ioredis debug logging in environments with secrets.
 
 Redis uses classic Pub/Sub with the original [Shlink event channels](/guide/analytics#publish-to-redis-or-rabbitmq). `CACHE_NAMESPACE` does not prefix those channels. Notifications can be missed during downtime or failover; ZipTwig does not queue them for later delivery.
+
+## Shared query cache
+
+On a persistent Bun server, start ZipTwig with `--redis-cache-enabled=true` and a [Redis connection](#redis-connection). The cache is off by default and independent of `--redis-pub-sub-enabled`. Workers and hosted mode do not use it.
+
+```sh
+./ziptwig --redis-cache-enabled=true --redis-servers=rediss://redis.example.com:6379 \
+  --cache-namespace=shortlinks
+```
+
+Apply the pending schema migrations when upgrading an existing deployment. SQLite does this when the database opens; [migrate PostgreSQL](/deploy/#postgresql-migrations) before starting the upgraded server.
+
+- Set `--cache-namespace` to the same value on replicas that share a SQL database. Use a distinct value for each deployment sharing one Redis instance. The default is `Shlink`; use 1–64 letters, digits, underscores, dots or hyphens.
+- The cache stores only pages of short codes already public in `robots.txt`. SQL remains authoritative; changes to which codes are crawlable take effect without waiting for cached pages to expire. Redirect destinations, permissions, visits and other query results are not cached. With `--robots-allow-all-short-urls=true`, ZipTwig does not need to look up individual codes.
+- Limit the Redis account to `GET` and `SET` on `~ziptwig:query:v1:<namespace>:*`, plus any connection, health and discovery commands your selected topology requires. Pub/Sub requires its own channel permissions if enabled. Use a trusted Redis service.
+- Slow or unavailable Redis does not stop `robots.txt` from being served from SQL. To disable the cache, restart the servers with `--redis-cache-enabled=false`. Entries expire within 60 seconds; do not flush a shared Redis database.
 
 ## Maintenance commands
 

@@ -28,7 +28,7 @@ function robots(c: Context) {
 	let after = "";
 	const stream = new ReadableStream<Uint8Array>({
 		async pull(controller) {
-			const results = await crawlableCodes(c.db, after);
+			const results = await crawlableCodes(c.db, after, c.env.queryCache);
 			let chunk = after ? "" : header;
 			for (const { code } of results) chunk += `Allow: /${code}\n`;
 			if (results.length < 1000) {

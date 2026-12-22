@@ -2,11 +2,14 @@ import type { SQL, TransactionSQL } from "bun";
 import { BunSQLSession, BunSQLTransaction } from "drizzle-orm/bun-sql/session";
 import { PgDialect } from "drizzle-orm/pg-core";
 import schema from "../../../../migrations/postgres/0001_schema.sql" with { type: "text" };
+import queryRevisions from "../../../../migrations/postgres/0002_query_revisions.sql" with {
+	type: "text",
+};
 import { embeddedMigrations } from "./embedded";
 import { adoptLegacy, firstSchema } from "./legacy";
 
 const dialect = new PgDialect();
-const migrations = embeddedMigrations([schema]);
+const migrations = embeddedMigrations([schema, queryRevisions]);
 const [baseline] = migrations;
 type EmptySchema = Record<string, never>;
 

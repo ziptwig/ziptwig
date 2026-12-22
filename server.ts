@@ -8,6 +8,7 @@ import { hasManagedApiKeys, managedKeyLookup } from "./src/infrastructure/bun/da
 import { postgres } from "./src/infrastructure/bun/database/postgres";
 import { localBinding, openDatabase } from "./src/infrastructure/bun/database/sqlite";
 import { withMaintenanceLock } from "./src/infrastructure/bun/maintenance-lock";
+import { redisQueryCache } from "./src/infrastructure/bun/query-cache";
 import { rabbitPublisher } from "./src/infrastructure/bun/rabbit";
 import { redisPublisher } from "./src/infrastructure/bun/redis";
 import { createBunTitleTransport } from "./src/infrastructure/bun/services/title-transport";
@@ -107,6 +108,7 @@ const DB = DATABASE_URL
 if (!API_KEY && !(await hasManagedApiKeys(DB))) validateCredentials(API_KEY);
 const env = {
 	brokers: [redisPublisher(Bun.env), rabbitPublisher(Bun.env)].filter((send) => send !== undefined),
+	queryCache: hosted ? undefined : redisQueryCache(Bun.env),
 	trackPage: liveMatomo(Bun.env),
 	...settings,
 	API_KEY,

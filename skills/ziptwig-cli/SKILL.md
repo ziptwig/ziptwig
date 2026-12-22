@@ -1,6 +1,6 @@
 ---
 name: ziptwig-cli
-description: Use the ZipTwig CLI to create, find, edit, resolve or retire short links, manage tags and domains, or check redirect rules without recording visits.
+description: Use ZipTwig to manage short links, tags and domains, check redirect rules without recording visits, or configure the shared cache for public crawlable codes.
 ---
 
 # Manage ZipTwig links
@@ -30,6 +30,12 @@ Use the code without the origin or mount prefix. Omit `--domain` for an individu
 ```
 
 `resolve` reads the stored destination, not a conditional redirect. To test routing, send an authorized HTTP `HEAD` request to the public short URL with the relevant headers and query, and inspect status and `Location` without following it. `GET` can count a visit.
+
+## Cache public crawlable codes
+
+On persistent Bun servers, use `--redis-cache-enabled=true` and the same `--cache-namespace` on replicas sharing SQL. Give independent deployments distinct namespaces. Pass only credential-free URLs in `--redis-servers`; otherwise inject `REDIS_SERVERS` privately with credentials in the URL and omit the flag. Apply pending SQL schema migrations before rollout.
+
+The cache only helps reads of public crawlable short-code pages in `robots.txt`. Do not enable it to cache destinations, redirects, visits or authorization. With `--robots-allow-all-short-urls=true`, there is no per-code lookup to cache. Check `/robots.txt` under the configured mount, not the tracked short URL. SQL remains authoritative when Redis is down and after crawlability changes. To turn the cache off, restart with `--redis-cache-enabled=false`; do not flush Redis.
 
 ## Rules and cleanup
 

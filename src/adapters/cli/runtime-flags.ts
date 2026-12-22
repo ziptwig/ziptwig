@@ -28,6 +28,7 @@ const settings: Record<string, string> = {
 	MATOMO_VISIT_DOMAIN_DIMENSION_ID: "",
 	REDIS_SENTINEL_SERVICE: "",
 	CACHE_NAMESPACE: "Shlink",
+	REDIS_CACHE_ENABLED: "false",
 	GEOLITE_DB_PATH: "",
 	GEOLITE_DOWNLOAD_URL: "",
 	TRUST_CF_CONNECTING_IP: "false",

@@ -1,7 +1,9 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { RedirectLink } from "../../application/redirects/resolve";
 import type { Link } from "../../domain/links/link";
+import { isRecord } from "../../domain/shared/validation";
 import type { Database } from "./connection";
+import { type QueryCache, readCachedQuery } from "./query-cache";
 
 function available(now: string) {
 	return sql`(max_visits IS NULL OR total < max_visits)
@@ -78,9 +80,27 @@ export function findExtraPathRedirectLink(
 		WHERE ${available(now)} ORDER BY prefix.size LIMIT 1`);
 }
 
-export function crawlableCodes(db: Database, after: string) {
-	return db.all<{ code: string }>(sql`SELECT DISTINCT code FROM links
-		WHERE crawlable = 1 AND code > ${after} ORDER BY code LIMIT 1000`);
+export function crawlableCodes(db: Database, after: string, cache?: QueryCache) {
+	const query = sql`SELECT DISTINCT code FROM links
+		WHERE crawlable = 1 AND code > ${after} ORDER BY code LIMIT 1000`;
+	return readCachedQuery(
+		db,
+		cache,
+		"robots-codes",
+		after,
+		query,
+		(value): value is { code: string }[] =>
+			Array.isArray(value) &&
+			value.length <= 1000 &&
+			value.every(
+				(row: unknown) =>
+					isRecord(row) &&
+					typeof row.code === "string" &&
+					row.code &&
+					row.code !== after &&
+					!/[\r\n]/.test(row.code),
+			),
+	);
 }
 
 interface RedirectDefaults {

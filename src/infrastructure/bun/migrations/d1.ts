@@ -83,7 +83,18 @@ export function d1Migrations(request: Request) {
 			try {
 				if (legacy || latest !== null) {
 					const batch = adoptLegacy(baseline, legacy ? firstSchema : Number(latest), "sqlite");
-					if (batch.length) await execute("query", { batch: batch.map((sql) => ({ sql })) });
+					if (batch.length) {
+						try {
+							await execute("query", { batch: batch.map((sql) => ({ sql })) });
+						} catch (error) {
+							// A concurrent adopter may have recorded the baseline but not later migrations.
+							const adopted = await rows({
+								sql: "SELECT 1 FROM __drizzle_migrations WHERE hash = ? AND created_at = ?",
+								params: [baseline.hash, String(baseline.folderMillis)],
+							});
+							if (!adopted.length) throw error;
+						}
+					}
 				}
 				// The D1 binding type also requires operations that Drizzle's migrator never calls.
 				await migrate(drizzle(client as unknown as D1Database), config);

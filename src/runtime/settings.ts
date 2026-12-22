@@ -1,6 +1,7 @@
 import type { Credential, Principal } from "../domain/identity/access";
 import { basePath, validateDeployment } from "../domain/shared/deployment";
 import type { Database } from "../infrastructure/database/connection";
+import type { QueryCache } from "../infrastructure/database/query-cache";
 import type { MatomoTracker } from "../infrastructure/services/matomo";
 import type { TitleTransport } from "../infrastructure/services/title";
 
@@ -67,5 +68,6 @@ export type Env = typeof defaults & {
 	MERCURE_JWT_SECRET?: string;
 	fetchTitle?: TitleTransport;
 	brokers?: ((topic: string, data: string) => Promise<void>)[];
+	queryCache?: QueryCache;
 	trackPage?: MatomoTracker;
 };
