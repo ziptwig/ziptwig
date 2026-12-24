@@ -46,6 +46,7 @@ export default defineConfig({
         { text: 'Migrate from Shlink', link: '/guide/migration' },
         { text: 'CLI reference', link: '/cli/' },
         { text: 'Shlink compatibility', link: '/guide/compatibility' },
+        { text: 'Redirect performance', link: '/guide/performance' },
         { text: 'Troubleshooting', link: '/guide/troubleshooting' },
       ] },
       { text: 'Deployment', items: [

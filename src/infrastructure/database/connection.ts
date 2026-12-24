@@ -13,7 +13,8 @@ export interface MysqlSession extends Session {
 }
 
 type Backend =
-	| { readonly dialect: "sqlite" | "pg" | "mssql" }
+	| { readonly dialect: "sqlite"; insertVisit?(query: SQL): Promise<{ id: number } | null> }
+	| { readonly dialect: "pg" | "mssql" }
 	| (MysqlSession & {
 			readonly dialect: "mysql";
 			transaction<T>(

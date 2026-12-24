@@ -66,6 +66,12 @@ Link the issue and feature directory. Include failures, fixes, verification, com
 
 The **Merge gate** job combines contribution policy, application checks and native Linux and macOS builds for AMD64 and ARM64. Editing the PR title reruns the checks. The release workflow does not publish from a PR or push. A separate workflow publishes documentation on qualifying pushes to `main`.
 
+### How we choose CI runners
+
+CI tests each [download](specs/005-server-and-cli/spec.md) on its native CPU. The [pinned GitHub images](https://github.com/actions/runner-images#available-images) are `ubuntu-26.04` and `ubuntu-26.04-arm` for Linux, `macos-26-intel` and `macos-26` for Macs. Both Linux jobs exercise SQLite and PostgreSQL. If GitHub can’t assign a runner, retry the failed job and its dependents. All four builds are required.
+
+The matrix follows shipped binaries, not [desktop traffic](https://gs.statcounter.com/os-market-share/desktop/worldwide). [Cloud workloads](https://www.datadoghq.com/state-of-containers-and-serverless/) and [Mac developer tools](https://formulae.brew.sh/analytics/homebrew-os-arch-ci/30d/) use both x86-64 and Arm. For [lower cost](https://docs.github.com/en/billing/reference/actions-runner-pricing), policy, the merge gate and Pages sync use `ubuntu-slim`. Builds, browser tests and release publication use full VMs because [Slim containers](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#single-cpu-runners) have one CPU and can’t run Docker.
+
 ## Test Redis topologies
 
 The Redis integration tests start disposable standalone, Cluster and Sentinel fixtures on loopback. Use a local Docker socket and pull the pinned image before running them:

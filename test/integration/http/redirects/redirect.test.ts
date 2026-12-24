@@ -51,6 +51,27 @@ it.each([
 	},
 );
 
+it("keeps concurrent visits and remaining capacity separate for each link", async () => {
+	await create("limited", { maxVisits: 3 });
+	await create("unlimited");
+	const responses = await Promise.all(
+		Array.from({ length: 80 }, (_, i) => visit(i % 2 ? "/limited" : "/unlimited")),
+	);
+	for (const [index, response] of responses.entries()) {
+		if (index % 2 === 0) expect(response.status).toBe(302);
+		else expect([302, 404]).toContain(response.status);
+	}
+	expect(responses.filter((response) => response.status === 302)).toHaveLength(43);
+	for (const [slug, total] of [
+		["limited", 3],
+		["unlimited", 40],
+	] as const) {
+		expect(await (await api(`/short-urls/${slug}`)).json()).toMatchObject({
+			visitsSummary: { total },
+		});
+	}
+});
+
 it("ignores slug case only in loose mode, even for an existing mixed-case slug", async () => {
 	await create("Mixed-Case");
 	expect((await visit("/mIXED-cASE")).status).toBe(404);

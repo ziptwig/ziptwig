@@ -24,7 +24,7 @@ defaults:
 
 jobs:
   policy:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.release.outputs.tag }}
@@ -36,7 +36,8 @@ jobs:
           persist-credentials: false
       - &bun
         name: Verify and install Bun 1.5.0
-        if: runner.os == 'macOS' || runner.arch == 'X64'
+        # Native Linux builds use the pinned Bun image in the Dockerfile.
+        if: github.job != 'native' || runner.os == 'macOS'
         run: |
           cd "$RUNNER_TEMP"
           case "$RUNNER_OS-$RUNNER_ARCH" in
@@ -46,7 +47,11 @@ jobs:
             *) exit 1 ;;
           esac
           curl -fsSLo bun.zip --retry 3 "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/$build.zip"
-          echo "$digest  bun.zip" | shasum -a 256 -c -
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            echo "$digest  bun.zip" | sha256sum -c -
+          else
+            echo "$digest  bun.zip" | shasum -a 256 -c -
+          fi
           unzip -q bun.zip
           test "$("./$build/bun" --version)" = 1.5.0
           echo "$RUNNER_TEMP/$build" >> "$GITHUB_PATH"
@@ -85,7 +90,7 @@ jobs:
 
   verify:
     needs: policy
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - &checkout
@@ -136,10 +141,10 @@ jobs:
     strategy:
       matrix:
         include:
-          - { runner: macos-15-intel, os: darwin, arch: amd64 }
-          - { runner: macos-15, os: darwin, arch: arm64 }
-          - { runner: ubuntu-24.04, os: linux, arch: amd64 }
-          - { runner: ubuntu-24.04-arm, os: linux, arch: arm64 }
+          - { runner: macos-26-intel, os: darwin, arch: amd64 }
+          - { runner: macos-26, os: darwin, arch: arm64 }
+          - { runner: ubuntu-26.04, os: linux, arch: amd64 }
+          - { runner: ubuntu-26.04-arm, os: linux, arch: arm64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:
@@ -217,7 +222,7 @@ jobs:
     name: Merge gate
     if: always()
     needs: [policy, verify, native]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 2
     permissions: {}
     steps:
@@ -233,7 +238,7 @@ jobs:
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
       needs.policy.outputs.tag != ''
     needs: [policy, gate]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     concurrency:
       group: release-${{ github.repository }}

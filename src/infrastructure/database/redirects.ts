@@ -184,9 +184,11 @@ export function insertLinkedVisit(
 	// PG locks and rechecks the link before the trigger increments the same row.
 	// SQLite serializes the whole write statement.
 	const lock = db.dialect === "pg" ? sql`FOR UPDATE` : sql.empty();
-	return db.first<{ id: number }>(sql`${insertVisit}
+	const query = sql`${insertVisit}
 		SELECT id, domain, NULL, ${visitValues(visit)}, ${remoteAddr} FROM links
-		WHERE id = ${id} AND ${available(visit.date)} ${lock} RETURNING id`);
+		WHERE id = ${id} AND ${available(visit.date)} ${lock} RETURNING id`;
+	if (db.dialect === "sqlite" && db.insertVisit) return db.insertVisit(query);
+	return db.first<{ id: number }>(query);
 }
 
 export function findVisitedLink(db: Database, id: number) {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, BookOpen, Coffee, Link2, Music, Tent } from '@lucide/vue'
+import RedirectBenchmark from './RedirectBenchmark.vue'
 </script>
 
 <template>
@@ -25,6 +26,15 @@ import { ArrowRight, BookOpen, Coffee, Link2, Music, Tent } from '@lucide/vue'
         </figcaption>
       </figure>
     </section>
+    <section class="performance" aria-labelledby="speed">
+      <div>
+        <h2 id="speed">Keep redirects fast with tracking on</h2>
+        <p>ZipTwig served <strong>3,935 tracked redirects per second</strong>, 2.4 times as many as YOURLS, the next fastest server in this test.</p>
+        <p>Eight clients opened the same link on one local Docker host. All four servers recorded every visit. The p95 time shows how quickly 95% of requests finished.</p>
+        <a href="/guide/performance#test-setup">See full results and methodology <ArrowRight :size="18" aria-hidden="true" /></a>
+      </div>
+      <RedirectBenchmark />
+    </section>
     <nav class="topics" aria-labelledby="next">
       <div>
         <h2 id="next">After your first link</h2>
@@ -41,7 +51,7 @@ import { ArrowRight, BookOpen, Coffee, Link2, Music, Tent } from '@lucide/vue'
 
 <style scoped>
 .landing { width: min(1192px, 88%); margin: auto; }
-.intro, .topics { display: grid; align-items: center; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 6%; }
+.intro, .performance, .topics { display: grid; align-items: center; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 6%; }
 .intro { padding: clamp(56px, 5.8vw, 88px) 0; }
 h1 { font-size: clamp(40px, 5.3vw, 72px); line-height: 1.04; letter-spacing: -.04em; font-weight: 780; }
 .lead > p, .topics p { max-width: 485px; font-size: clamp(18px, 1.4vw, 20px); line-height: 1.55; color: var(--vp-c-text-2); letter-spacing: -.015em; margin-top: 24px; text-wrap: pretty; }
@@ -72,8 +82,13 @@ a:not(.primary):hover { text-decoration: underline; text-underline-offset: .22em
 .stub a { width: fit-content; min-height: 44px; gap: 10px; font-weight: 680; color: #143fb3; }
 .stub a:hover { color: #102749; }
 .stub a:focus-visible { outline-color: #123aa5; }
-.topics { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); border-top: 1px solid var(--vp-c-divider); padding: 56px 0; align-items: start; }
-.topics h2 { font-size: clamp(32px, 3vw, 42px); font-weight: 720; line-height: 1.1; }
+.performance, .topics { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); border-top: 1px solid var(--vp-c-divider); padding: 56px 0; }
+.performance h2, .topics h2 { font-size: clamp(32px, 3vw, 42px); font-weight: 720; line-height: 1.1; }
+.performance p { margin-top: 14px; color: var(--vp-c-text-2); line-height: 1.55; text-wrap: pretty; }
+.performance p:first-of-type { font-size: 19px; color: var(--vp-c-text-1); }
+.performance a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; font-weight: 680; color: var(--vp-c-brand-1); }
+.performance svg { flex: none; }
+.topics { align-items: start; }
 .topics p { font-size: 17px; margin-top: 16px; }
 .topics a { color: var(--vp-c-brand-1); font-weight: 650; }
 .topics ul { display: grid; gap: 18px; }
@@ -82,7 +97,7 @@ a:not(.primary):hover { text-decoration: underline; text-underline-offset: .22em
 .topics li a { padding-block: 10px; margin-block: -10px; }
 @media (max-width: 960px) {
   .landing { width: 91%; }
-  .intro, .topics { gap: 4%; }
+  .intro, .performance, .topics { gap: 4%; }
   .intro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ticket { margin-inline: 5px; }
   .actions { gap: 18px; }
@@ -90,7 +105,7 @@ a:not(.primary):hover { text-decoration: underline; text-underline-offset: .22em
 }
 @media (max-width: 780px) {
   .landing { width: min(88%, 535px); }
-  .intro, .topics { grid-template-columns: minmax(0, 1fr); gap: 30px; padding: 44px 0; }
+  .intro, .performance, .topics { grid-template-columns: minmax(0, 1fr); gap: 30px; padding: 44px 0; }
   .intro { gap: 45px; padding-bottom: 60px; }
   h1 { font-size: clamp(34px, 10.3vw, 58px); }
   .lead > p { margin-top: 17px; font-size: 17px; }
