@@ -3,7 +3,7 @@ name: CI and releases
 on:
   schedule:
     # Weekly drift check; tools/release.ts selects alternate Mondays for publication.
-    - cron: "17 4 * * 1"
+    - cron: "0 0 * * 1"
   workflow_dispatch:
   pull_request:
     branches: [main]

@@ -130,7 +130,7 @@ Both comparisons write `.local/contract-coverage.json`. Review [known difference
 
 ## Automatic releases
 
-[CI and releases](.github/workflows/ci.yml) checks upstream drift every Monday at **04:17 UTC**. It also considers a release every other Monday, starting **4 January 2027**. The two-week interval runs across month and year boundaries. To release sooner, choose **Actions → CI and releases → Run workflow → main**. A manual run skips the wait, not the checks. Both paths publish stable versions only.
+[CI and releases](.github/workflows/ci.yml) runs the upstream drift check every Monday at **00:00 UTC**. It considers a stable release every other Monday at that time, starting **4 January 2027**. The two-week interval runs across month and year boundaries. To release sooner, choose **Actions → CI and releases → Run workflow → main**. A manual run skips the wait, not the checks. Both paths publish stable versions only.
 
 The first release is `v0.1.0`. After that, the highest change since the last stable tag wins:
 

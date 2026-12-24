@@ -51,7 +51,7 @@ test("alternate Monday windows cross months and years; manual runs do not wait",
 		["2027-12-27", false],
 		["2028-01-03", true],
 	] as const) {
-		const now = new Date(`${date}T04:17:00Z`);
+		const now = new Date(`${date}T00:00:00Z`);
 		expect(releaseWindow("schedule", now)).toBe(eligible);
 		expect(releaseWindow("workflow_dispatch", now)).toBeTrue();
 		expect(releaseWindow("push", now)).toBeFalse();
