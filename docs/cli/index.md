@@ -28,13 +28,15 @@ The reference pages are generated from the [Shlink 5.2.1](https://github.com/get
 
 ## Use an AI agent
 
-Install [ZipTwig CLI skills](https://github.com/ziptwig/ziptwig/tree/main/skills) from the project where the agent works. For example, to give Codex instructions for short links, tags and redirects:
+Install [ZipTwig skills](https://github.com/ziptwig/ziptwig/tree/main/skills) from the project where the agent works. For example, to give Codex instructions for short links, tags and redirects:
 
 ```sh
 bunx skills add ziptwig/ziptwig --skill ziptwig-cli --agent codex
 ```
 
-Use `ziptwig-visits` for reports, `ziptwig-keys` for managed credentials or `ziptwig-import` for migrations. The skills supply instructions, not a binary or credentials. Verify the target database before granting shell access. For scoped access or D1, use the [HTTP API](/api/) instead.
+Use `ziptwig-server` for setup and maintenance, `ziptwig-visits` for reports and live updates, `ziptwig-keys` for credentials or `ziptwig-import` for migrations from other shorteners. For scoped access or D1, choose `ziptwig-api` to work through the [HTTP API](/api/) instead of opening the database.
+
+Skills supply instructions, not a binary or credentials. Verify the target database before granting shell access.
 
 ## Native runtime flags
 

@@ -1,11 +1,11 @@
 ---
 name: ziptwig-visits
-description: Use ZipTwig to report on visits by link, tag, domain or orphan type, investigate counts and retention, configure live delivery, or coordinate native GeoLite and schema maintenance.
+description: Use ZipTwig for visit reports, CSV exports, retention, GeoLite backfills, Mercure, Redis or RabbitMQ live updates and Matomo transfers.
 ---
 
 # Report on ZipTwig visits
 
-Use the server's executable and database configuration. The CLI has administrator access, not API key scopes. Verify the private `DATABASE_URL` for PostgreSQL or the existing `--sqlite-path` for SQLite before reading data. A different working directory can create an empty `.local/ziptwig.sqlite`. Match `--default-origin` and `--timezone`. Put runtime flags or `--config /private/ziptwig.json` before the command; put report options after it. For D1 or scoped access, use the HTTP reporting API instead.
+Use the server's executable and database configuration. The CLI has administrator access, not API key scopes. Verify the private `DATABASE_URL` for PostgreSQL or the existing `--sqlite-path` for SQLite before reading data. A different working directory can create an empty `.local/ziptwig.sqlite`. Match `--default-origin`, `--base-path` and `--timezone`. Put runtime flags or `--config /private/ziptwig.json` before the command; put report options after it. For D1, scoped access or server-side bot filtering, use the HTTP reporting API (`ziptwig-api`) instead.
 
 On native SQL Server, verify the private `mssql://` `DATABASE_URL` selects the same migrated ZipTwig database as the server before reporting or exporting. If the connection secret is missing, stop rather than interpreting an empty SQLite database as zero visits. Keep the URL out of command arguments and output.
 
@@ -20,20 +20,30 @@ Run `./ziptwig help short-url:visits` or substitute the relevant command. The fo
 | One link | `short-url:visits article` for the default domain; add `--domain go.example.org` for a custom host |
 | One tag | `tag:visits docs` across domains; add `--domain DEFAULT` to limit it to the default domain |
 | One domain's links | `domain:visits DEFAULT` or `domain:visits go.example.org` |
-| All linked visits | `visit:non-orphan` |
+| All linked visits | `visit:non-orphan`, optionally with `--domain DEFAULT` or a custom hostname |
 | Unmatched requests | `visit:orphan` with optional `--domain DEFAULT` or a custom hostname and `--type invalid_short_url`, `base_url` or `regular_404` |
 
 Use `--start-date` and `--end-date` with explicit UTC offsets. CLI reports include potential bots. `--format=paginated` prints all pages, not just the first. For counts, aggregate locally with a CSV parser, not a line count. Do not fetch a short URL with `GET` to verify a count; that can record another visit.
 
 ## Configure or diagnose live delivery
 
-On the persistent Bun server, choose only the destinations needed. For Redis or Valkey, use `--redis-pub-sub-enabled=true --redis-servers=rediss://redis.example.com:6379` for standalone. For RabbitMQ, use `--rabbitmq-enabled=true` with `--rabbitmq-host` and the correct port, vhost and TLS settings; inject `RABBITMQ_USER` and `RABBITMQ_PASSWORD` privately.
+On the persistent Bun server, choose only the destinations needed. For Redis or Valkey, use `--redis-pub-sub-enabled=true --redis-servers=rediss://redis.example.com:6379` for standalone. For RabbitMQ, set `--rabbitmq-enabled=true`, `--rabbitmq-host`, `--rabbitmq-port` and `--rabbitmq-vhost`. Use `--rabbitmq-use-ssl=true` with the broker's TLS port. Inject `RABBITMQ_USER` and `RABBITMQ_PASSWORD` privately.
 
-Subscribe to the full Shlink topic URL, for example `https://shlink.io/new-visit`, as a Redis channel or RabbitMQ queue. Check `--real-time-updates-topics` and tracking exclusions if events are missing. Reused links and skipped visits do not emit new events. Use authorized disposable data to generate an event; otherwise reconcile counts with reports. Delivery is best effort, and payloads can contain private URLs, referrers and locations.
+Subscribe to the full topic URL as a Redis channel or RabbitMQ queue. Under `https://shlink.io/`, use `new-short-url`, `new-visit`, `new-visit/{shortCode}` or `new-orphan-visit`. Per-code topics span domains. To restrict publishing, pass a comma-separated subset of `NEW_SHORT_URL,NEW_VISIT,NEW_SHORT_URL_VISIT,NEW_ORPHAN_VISIT` to `--real-time-updates-topics`. Check tracking exclusions if events are missing. Reused links and skipped visits do not emit new events. Use authorized disposable data to generate an event; otherwise reconcile counts with reports. Delivery is best effort, and payloads can contain private URLs, referrers and locations.
 
-Enable `--matomo-enabled=true` by itself for historical transfer only. For new recorded visits, also explicitly opt in with `--matomo-live-enabled=true`, a trusted `--matomo-base-url`, `--matomo-site-id` and a private `MATOMO_API_TOKEN`. Review the destination and privacy settings first, and avoid sending the same visits again in a history export.
+For Mercure, set `--mercure-public-hub-url` to the trusted HTTPS base without `/.well-known/mercure`. Match `--mercure-version` (`legacy` or `stable`) and `--mercure-jwt-issuer` (default `Shlink`) to the hub. Inject a separate `MERCURE_JWT_SECRET` of at least 32 characters privately. Use `--mercure-internal-hub-url` only to change where the server publishes. See `ziptwig-api` for subscription. The subscriber token covers all topics; scoped keys cannot obtain it.
 
-### Select a Redis topology
+## Transfer visits to Matomo
+
+Confirm the destination and permission to send visitor data. Set `--matomo-enabled=true`, a trusted HTTPS `--matomo-base-url` and `--matomo-site-id` before the command. Inject `MATOMO_API_TOKEN` privately. For new recorded visits, also explicitly opt in on the server with `--matomo-live-enabled=true`.
+
+If the site has custom dimensions, map their numeric IDs with `--matomo-visit-type-dimension-id`, `--matomo-is-orphan-dimension-id` and `--matomo-visit-domain-dimension-id`. Omit dimensions the site does not use.
+
+For history, check the linked and orphan reports first. The command sends **both**, with no per-link filter. For March 2026 UTC, use `integration:matomo:send-visits --since 2026-03-01T00:00:00Z --until 2026-03-31T23:59:59Z`. Both bounds are inclusive. Check the resolved range before confirming. Avoid overlap with live delivery and previous sends.
+
+Check the success and failure counts and verify receipt in Matomo. Exit status zero can include failed records, and completed HTTP requests can count as sent even when Matomo rejects them. Reconcile before retrying; there is no deduplication.
+
+## Select a Redis topology
 
 - **Standalone:** Use one endpoint and leave `--redis-sentinel-service` unset.
 - **Cluster:** Pass two or more comma-separated seeds in `--redis-servers`, use database zero and the same transport, and check that advertised members are reachable.
@@ -53,7 +63,7 @@ Check exit status and the CSV header before reporting success. An empty report c
 
 ## Coordinate native maintenance
 
-For shared GeoLite or database maintenance, use the same Redis connection and `--cache-namespace` before the command on every participating process. Use a different namespace for unrelated installations. Pub/Sub need not be enabled. Check the target file or database before running `visit:download-db`, `visit:locate`, `db:create`, `db:migrate` or `migrate:pg`.
+For shared GeoLite or database maintenance, use the same Redis connection and `--cache-namespace` before the command on every participating process. Use a different namespace for unrelated installations. Pub/Sub need not be enabled. Check the target file or database before running `visit:download-db`, `visit:locate` or a schema command (`ziptwig-server`).
 
 An already-running `visit:locate` makes the second command skip with exit status `2`; report that it skipped, not that it completed. GeoLite refresh and explicit schema operations wait for their own leases. On a Redis error or lost lease, do not bypass the lease or immediately retry. Check whether the original job stopped and what work had already completed, especially after failover. Do not delete Redis lock keys to clear contention.
 
@@ -61,7 +71,7 @@ An already-running `visit:locate` makes the second command skip with exit status
 
 `short-url:visits-delete` removes all visits for one link, not the link itself. `visit:orphan-delete` removes **all** orphan visits in the database. Neither supports filtered deletion. Do not broaden a request for a subset. Confirm scope and backup before any deletion, then verify the result with the corresponding report.
 
-`visit:locate` changes stored locations. `integration:matomo:send-visits` sends records externally and overlapping runs can duplicate them. Neither is needed to read a report.
+`visit:locate` processes pending locations. Add `--retry` to revisit empty results too. Only use `--retry --all` after approval to replace existing locations: anonymized addresses can reduce precision. Check that a valid GeoLite file is available first. Run privately because output can include IP addresses. A backfill cannot recover addresses that were never stored.
 
 ## Configure native GeoLite2
 

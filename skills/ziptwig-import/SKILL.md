@@ -17,11 +17,15 @@ Confirm the target and data to transfer before writing. Run the interactive impo
 
 ## Choose one source
 
-- **CSV:** Run `./ziptwig short-url:import csv`, then provide the file path and delimiter (comma or semicolon). Use headers `Long URL` and `Short code`; optional fields are `Title`, `Domain` and `Tags`. Separate tags with `|`. CSV does not transfer visits.
-- **Bitly, YOURLS or Kutt:** Run `./ziptwig short-url:import` followed by `bitly`, `yourls` or `kutt`. Follow the source prompts. Use HTTPS for remote sources. YOURLS needs the Shlink import plugin; protect access logs because credentials travel in the query string.
+- **CSV:** Run `./ziptwig short-url:import csv`, then provide the file path and delimiter (comma or semicolon). Use headers `Long URL` and `Short code`; optional fields are `Title`, `Domain` and `Tags`. Separate tags with `|`. With `Short URL` instead of `Short code`, the importer derives the code from the path and, unless `Domain` is present, the domain from the host. CSV does not transfer visits.
+- **Bitly:** Run `./ziptwig short-url:import bitly`. Choose whether to keep codes, tags, custom domains and creation dates, and whether to skip archived links. If interrupted with a continue token, wait for the rate limit to clear, repeat the same choices and enter the token at the resume prompt, not the access-token prompt. Keep both private and reconcile the result.
+- **YOURLS:** Run `./ziptwig short-url:import yourls` with the Shlink import plugin installed on the source. Choose whether to include visits and specify the destination domain (blank for default). Require HTTPS and protect access logs because credentials travel in the query string.
+- **Kutt:** Run `./ziptwig short-url:import kutt` with the HTTPS instance base URL and key at the prompts. Include anonymous links only if authorized.
 - **Shlink:** Use `./ziptwig short-url:import shlink` for links, rules and optional visits. Use one Shlink instance per destination: the importer identifies links by source type, original code and domain, not server URL. Pause traffic and writes for the final copy.
 
 Enter the Shlink HTTPS base URL including any mount path, without `/rest/v3`, and a key with access to the requested data. Import linked visits to preserve progress toward visit limits. Choose orphan visits separately. On a code conflict, generating another code changes the public URL; do not make that choice silently.
+
+When keeping codes from any source **except Shlink**, the importer replaces spaces and slashes with hyphens, even if the server accepts multi-segment codes. If paths must remain unchanged, stop before import. For individual links, consider explicit custom slugs with multi-segment support instead; verify the returned paths before cutover.
 
 ## Transfer Shlink redirects or access
 
@@ -37,6 +41,6 @@ Key transfer targets Shlink 5.2.1. Use an active administrator API key and a con
 
 ## Check the result before cutover
 
-Compare skipped codes, destinations, visit totals, rules and fallback redirects. For multi-segment codes, enable `MULTI_SEGMENT_SLUGS_ENABLED=true` on the server and test original paths. If keys moved, check `./ziptwig api-key:list` and verify allowed and denied access through the API. Keep the original setup available for rollback.
+Compare skipped codes, destinations, visit totals, rules and fallback redirects. For multi-segment Shlink codes, enable `--multi-segment-slugs-enabled=true` on the native server and test original paths with `HEAD`. If keys moved, check `./ziptwig api-key:list` and verify allowed and denied access through the API. Keep the original setup available for rollback.
 
 Keys and ownership commit together, but earlier links, visits and domains can survive a failure. Inspect partial results before retrying. A Shlink rerun can add links, refresh rules and resume visits; it does not synchronize existing link metadata, deletions or key revocations. Reconcile differences or restore the destination backup before retrying. Do not switch traffic without separate approval.

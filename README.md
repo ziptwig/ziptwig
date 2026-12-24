@@ -88,17 +88,26 @@ docker exec ziptwig /usr/local/bin/ziptwig short-url:resolve article
 
 Use `list` to discover commands and `help short-url:create` to inspect options. Stop the example with `kill "$ziptwig_pid"` or `docker stop ziptwig`, respectively.
 
-### Use the CLI with an AI agent
+### Use ZipTwig with an AI agent
 
-From the project where you use your agent, install the [ZipTwig CLI skills](skills/) with [Skills CLI](https://github.com/vercel-labs/skills):
+From the project where you use your agent, install the [ZipTwig skills](skills/) with [Skills CLI](https://github.com/vercel-labs/skills):
 
 ```sh
 bunx skills add ziptwig/ziptwig
 ```
 
-Choose `ziptwig-cli` for links, tags and redirects, `ziptwig-visits` for reports, `ziptwig-keys` for managed API keys, or `ziptwig-import` for migrations from other shorteners. To install just one skill for one agent, append `--skill ziptwig-cli --agent codex` or substitute your agent's name.
+Choose a skill based on the access you want to grant:
 
-The skills install instructions, not the executable or credentials. Only grant database access to a trusted agent. For scoped access or Cloudflare D1, use the [HTTP API](docs/api/index.md) instead.
+| Skill | Use it for |
+| --- | --- |
+| `ziptwig-api` | [HTTP API](docs/api/index.md) requests with a scoped key, remote management and Cloudflare D1 |
+| `ziptwig-cli` | Local link, tag, domain and redirect management |
+| `ziptwig-server` | Installation, deployment, configuration, schema migrations and health checks |
+| `ziptwig-visits` | Reports, exports, retention, geolocation and live updates |
+| `ziptwig-keys` | Managed API keys and deployment credentials |
+| `ziptwig-import` | Imports from Shlink, CSV, Bitly, YOURLS or Kutt |
+
+To install one skill for one agent, append `--skill ziptwig-api --agent codex` or substitute your agent's name. Skills supply instructions, not the executable or credentials. The native CLI has administrator access to the database. Use `ziptwig-api` instead when the agent must respect key restrictions.
 
 ### Connect a Shlink client
 

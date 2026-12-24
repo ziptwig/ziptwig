@@ -1,6 +1,6 @@
 ---
 name: ziptwig-keys
-description: Use the ZipTwig CLI to list, generate, scope, rename, disable or delete managed API keys, or distinguish them from environment credentials.
+description: Use ZipTwig to bootstrap admin access, configure environment credentials, or list, generate, scope, rename, disable and delete managed API keys.
 ---
 
 # Manage ZipTwig API keys
@@ -14,9 +14,17 @@ On native SQL Server, confirm the private `mssql://` `DATABASE_URL` targets the 
 
 On native MySQL or MariaDB, verify the private `mysql://` or `mariadb://` `DATABASE_URL` selects the same migrated ZipTwig database as the server. Without the expected connection secret, stop; keep the URL out of command arguments and output.
 
+## Bootstrap or rotate credentials
+
+For a deployment administrator, store `API_KEY` privately. Use at least 32 random printable ASCII characters without spaces per key. To add scoped credentials, preserve the existing `API_KEYS` JSON array and add an object with unique `name` and `key` values. Keep names distinct from `API_KEY_NAME`. Set `authorOnly`, `noOrphanVisits` and `enabled` as booleans, `domain` to a non-default host and `expiresAt` to an ISO timestamp with an offset as needed. Omitted restrictions grant broad access.
+
+For an environment author, rotate the secret without changing the name: ownership follows that name. Never reassign it to someone else. Set `enabled` to `false` to revoke an array entry. Verify replacement access before retiring the last administrator.
+
+For a new managed administrator on a migrated native database, have the operator run `./ziptwig api-key:generate --name bootstrap-admin` privately after confirming the grant. The hidden `api-key:initial` command takes a secret as a positional argument and can silently skip creation when managed keys exist. Do not use it to provision or rotate real secrets.
+
 ## Inspect and scope
 
-Run `./ziptwig api-key:list` to inspect managed key names, roles, status and expiry. Use `./ziptwig help api-key:generate` for syntax. Confirm the requested identity, permissions and expiry before issuing a key.
+Run `./ziptwig api-key:list` to inspect managed key names, roles, status and expiry. `api-key:list --enabled-only` hides disabled keys but can include expired ones. Use `./ziptwig help api-key:generate` for syntax. Confirm the requested identity, permissions and expiry before issuing a key.
 
 For a writer that manages only its own links and cannot see orphan visits, have the operator run this in a private terminal, outside the agent transcript:
 
