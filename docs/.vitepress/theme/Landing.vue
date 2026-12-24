@@ -65,9 +65,10 @@ a:not(.primary):hover { text-decoration: underline; text-underline-offset: .22em
 .ticket svg { flex: none; }
 .ticket strong { color: #143fb3; font-weight: 600; }
 .stub { position: relative; border-top: 2px dashed #7da6da; border-radius: 0 0 18px 18px; padding-block: 12px; }
-.stub::before, .stub::after { content: ''; position: absolute; top: -10px; width: 9px; height: 18px; background: var(--vp-c-bg); border-radius: 0 9px 9px 0; }
-.stub::before { left: 0; background: #ff7445; }
-.stub::after { right: 0; transform: rotate(180deg); }
+/* Extend the cutouts past the rotated backing sheets. */
+.stub::before, .stub::after { content: ''; position: absolute; top: -10px; width: 25px; height: 18px; background: var(--vp-c-bg); border-radius: 0 9px 9px 0; }
+.stub::before { left: -16px; }
+.stub::after { right: -16px; transform: rotate(180deg); }
 .stub a { width: fit-content; min-height: 44px; gap: 10px; font-weight: 680; color: #143fb3; }
 .stub a:hover { color: #102749; }
 .stub a:focus-visible { outline-color: #123aa5; }
