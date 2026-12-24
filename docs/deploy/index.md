@@ -19,7 +19,7 @@ Use [Docker](/deploy/containers) by default. The standalone binary includes the 
 
 These commands start an SQLite deployment. Export a stable, random `API_KEY` from your secret manager. Set `DEFAULT_ORIGIN` to your public HTTPS short-link origin, without a path.
 
-For Docker, set `image` to a versioned HTTP image reference or digest from [GitHub Releases](https://github.com/ziptwig/ziptwig/releases) once an image is published. Until then, [build the image from source](#build-from-source) and use `image=ziptwig:local`. For standalone, [download and verify the binary](/guide/getting-started#standalone-binary) when available, or build it from source.
+For Docker, [build the image](#build-from-source) and use `image=ziptwig:local`, or set `image` to a published image reference pinned by version or digest. For standalone, [download and verify the binary from the latest stable GitHub Release](/guide/getting-started#standalone-binary). If no release is available, use Docker.
 
 ::: code-group
 
@@ -41,25 +41,14 @@ Run the standalone binary as an unprivileged user under a service manager with a
 
 SQLite applies pending schema migrations when the database opens. [Back up the database](#back-up-and-roll-back) before starting a newer image or binary against it. To use an external database, run the matching migration below first, then inject the runtime role's `DATABASE_URL`. With `docker run`, pass the exported variable by name (`-e DATABASE_URL` before the image). The container must be able to reach the database; `127.0.0.1` inside the container is not the Docker host.
 
-### Build from source
+### Build the Docker image {#build-from-source}
 
-From the project root, choose the build for your installation. Only the standalone build requires [Bun 1.5.0](https://bun.com/blog/release-notes/bun-v1.5.0) on the host. Run it on the target OS and architecture.
+From the project root, run:
 
-::: code-group
-
-```sh [Docker]
+```sh
 image=ziptwig:local
 docker build -t "$image" .
 ```
-
-```sh [Standalone]
-bun install --frozen-lockfile
-bun run build
-```
-
-:::
-
-Use `./dist/ziptwig` in place of `./ziptwig` in this guide. `bun run build` also produces `dist/worker.js` for Cloudflare Workers. The build does not publish either artifact.
 
 ### PostgreSQL migrations
 
@@ -77,7 +66,7 @@ docker run --rm -e DATABASE_URL "$image" migrate:pg
 
 :::
 
-From a source checkout with dependencies installed, `bun run migrate:pg` runs the same migration. It is transactional and safe to replay. It initializes or upgrades the ZipTwig schema; it does not transfer records from another database. Keep schema privileges with the migration role where possible and give the runtime role only the access it needs. `PG_POOL_SIZE` defaults to 8 per Docker or standalone server process and 2 per hosted instance. Budget against the maximum number of instances, leaving room for migrations and other clients.
+The migration is transactional and safe to replay. It initializes or upgrades the ZipTwig schema; it does not transfer records from another database. Keep schema privileges with the migration role where possible and give the runtime role only the access it needs. `PG_POOL_SIZE` defaults to 8 per Docker or standalone server process and 2 per hosted instance. Budget against the maximum number of instances, leaving room for migrations and other clients.
 
 A PostgreSQL major-version upgrade is a separate operation. For the bundled Compose setup, see [Upgrade from PostgreSQL 18](/deploy/containers#upgrade-from-postgresql-18).
 
@@ -105,7 +94,7 @@ docker run --rm -e DATABASE_URL "$image" migrate:mssql
 
 :::
 
-The command applies pending migrations in a transaction. From a source checkout, use `bun run migrate:mssql`. You can run it again without resetting data. It does not create the database or copy an existing Shlink schema. For normal use, switch to a login with read and write access to the ZipTwig tables and `EXECUTE` permission on `dbo.ziptwig_long_match`. Leave permission to acquire transaction-owned application locks in place.
+The command applies pending migrations in a transaction. You can run it again without resetting data. It does not create the database or copy an existing Shlink schema. For normal use, switch to a login with read and write access to the ZipTwig tables and `EXECUTE` permission on `dbo.ziptwig_long_match`. Leave permission to acquire transaction-owned application locks in place.
 
 The server defaults to eight connections per process. To set a different maximum, put a flag such as `--mssql-pool-size=4` after the image reference or standalone executable when starting the server. Budget for each replica, concurrent CLI commands and migrations.
 
@@ -127,7 +116,7 @@ docker run --rm -e DATABASE_URL "$image" migrate:mysql
 
 :::
 
-From source, use `bun run migrate:mysql`. MySQL with binary logging may require a database administrator to install triggers. Keep the trigger definer account and its privileges in place. Do not give the running server administrative privileges. Use a separate account with `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the ZipTwig database for the server and ordinary CLI commands.
+MySQL with binary logging may require a database administrator to install triggers. Keep the trigger definer account and its privileges in place. Do not give the running server administrative privileges. Use a separate account with `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the ZipTwig database for the server and ordinary CLI commands.
 
 The server defaults to eight connections per process. To set a different maximum, put a flag such as `--mysql-pool-size=4` after the image reference or standalone executable when starting the server. Budget for each replica, concurrent CLI commands and migrations.
 

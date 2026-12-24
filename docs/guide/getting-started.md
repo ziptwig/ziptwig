@@ -39,21 +39,30 @@ The named volume keeps your links when you replace the container. Continue to [c
 
 ### Standalone binary
 
-If you [build from source](/deploy/#build-from-source), skip the download and extraction steps. Use `./dist/ziptwig` in place of `./ziptwig` throughout this guide.
+The links below point to the latest stable [GitHub Release](https://github.com/ziptwig/ziptwig/releases). They won’t work until the first release is published. Until then, use [Docker](#docker).
 
-For a prebuilt binary, download `SHA256SUMS` and **one** archive from the [same release](https://github.com/ziptwig/ziptwig/releases) into an empty directory. Use `uname -sm` to choose:
+Run `uname -sm` and choose the matching archive:
 
 | System | Archive |
 | --- | --- |
-| Linux x86_64 (glibc) | `ziptwig-linux-amd64.tar.gz` |
-| Linux aarch64 (glibc) | `ziptwig-linux-arm64.tar.gz` |
-| macOS Apple silicon | `ziptwig-darwin-arm64.tar.gz` |
-| macOS Intel | `ziptwig-darwin-amd64.tar.gz` |
+| Linux x86_64 (glibc) | [ziptwig-linux-amd64.tar.gz](https://github.com/ziptwig/ziptwig/releases/latest/download/ziptwig-linux-amd64.tar.gz) |
+| Linux aarch64 (glibc) | [ziptwig-linux-arm64.tar.gz](https://github.com/ziptwig/ziptwig/releases/latest/download/ziptwig-linux-arm64.tar.gz) |
+| macOS Apple silicon | [ziptwig-darwin-arm64.tar.gz](https://github.com/ziptwig/ziptwig/releases/latest/download/ziptwig-darwin-arm64.tar.gz) |
+| macOS Intel | [ziptwig-darwin-amd64.tar.gz](https://github.com/ziptwig/ziptwig/releases/latest/download/ziptwig-darwin-amd64.tar.gz) |
 
-Verify the archive before extracting it. Run the following in the download directory:
+Download one archive and [SHA256SUMS](https://github.com/ziptwig/ziptwig/releases/latest/download/SHA256SUMS) into an empty directory. For example, on Linux AMD64:
 
 ```sh
-archive=$(echo ziptwig-*.tar.gz)
+base=https://github.com/ziptwig/ziptwig/releases/latest/download
+archive=ziptwig-linux-amd64.tar.gz
+curl -fLO "$base/$archive" && curl -fLO "$base/SHA256SUMS"
+```
+
+For a private repository, sign in with [GitHub CLI](https://cli.github.com/) using an account with read access. Set `archive` to your platform’s filename and run `gh release download -R ziptwig/ziptwig --pattern "$archive" --pattern SHA256SUMS` instead of `curl`.
+
+Verify the archive before extracting it:
+
+```sh
 if command -v sha256sum >/dev/null; then
   sha256sum --check --ignore-missing SHA256SUMS
 else

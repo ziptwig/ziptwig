@@ -51,12 +51,20 @@ The named volume keeps your links when you replace the container. If you have ac
 
 ### Standalone executable
 
-To [build from source](docs/deploy/index.md#build-from-source), run `bun install --frozen-lockfile` and `bun run build`, then use `./dist/ziptwig` instead of `./ziptwig` and skip extraction.
+Download the archive for your platform and `SHA256SUMS` from [GitHub Releases](https://github.com/ziptwig/ziptwig/releases). The `latest` links won’t work until the first release is published. Until then, use [Docker](#docker).
 
-If using a release, download the archive for your platform and `SHA256SUMS` from the [same release](https://github.com/ziptwig/ziptwig/releases). Choose Linux with glibc or macOS, then AMD64 or ARM64. [Verify the checksum](docs/guide/getting-started.md#standalone-binary) before extracting the archive in an empty directory.
+For Linux AMD64 with glibc, run these commands in an empty directory:
 
 ```sh
-tar -xzf ziptwig-*.tar.gz
+base=https://github.com/ziptwig/ziptwig/releases/latest/download
+archive=ziptwig-linux-amd64.tar.gz
+curl -fLO "$base/$archive" && curl -fLO "$base/SHA256SUMS"
+```
+
+See [Getting started](docs/guide/getting-started.md#standalone-binary) for other platforms and private downloads. [Verify the checksum](docs/guide/getting-started.md#standalone-binary) before extracting the archive and starting the server:
+
+```sh
+tar -xzf "$archive"
 ./ziptwig --default-origin "$DEFAULT_ORIGIN" &
 ziptwig_pid=$!
 ```

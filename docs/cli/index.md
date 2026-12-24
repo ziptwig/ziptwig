@@ -22,7 +22,7 @@ docker exec ziptwig /usr/local/bin/ziptwig list --short --format=json
 
 :::
 
-The Docker examples use the running `ziptwig` container from [Getting started](/guide/getting-started#docker). Substitute your container name if it differs. Use `docker exec -it` for prompts, but omit `-it` when piping or redirecting output. The image has no shell or Bun CLI, so invoke `/usr/local/bin/ziptwig` directly. From a source build, replace `./ziptwig` with `./dist/ziptwig`.
+The Docker examples use the running `ziptwig` container from [Getting started](/guide/getting-started#docker). Substitute your container name if it differs. Use `docker exec -it` for prompts, but omit `-it` when piping or redirecting output. The image has no shell or Bun CLI, so invoke `/usr/local/bin/ziptwig` directly. For standalone use, [download and verify the release binary](/guide/getting-started#standalone-binary).
 
 For `docker run` examples, set `image` to the [image you built or pulled](/guide/getting-started#docker), for example `image=ziptwig:local`.
 

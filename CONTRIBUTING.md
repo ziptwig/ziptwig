@@ -14,7 +14,15 @@ bun run build
 bun run check
 ```
 
-To try your changes in Docker, follow the [Docker quick start](docs/guide/getting-started.md#docker) from the repository root. For the standalone steps, use `./dist/ziptwig` from `bun run build`, which also produces `dist/worker.js`. For hot reload, run `bun run dev` with the same environment. Keep credentials and test databases out of Git.
+To try your changes in Docker, follow the [Docker quick start](docs/guide/getting-started.md#docker) from the repository root.
+
+### Build the standalone binary from source
+
+Run `bun install --frozen-lockfile` and `bun run build` on the target operating system and architecture, as shown above. The build produces `dist/ziptwig` and the Cloudflare Worker module `dist/worker.js`. It doesn’t publish either artifact. Skip the archive download and extraction in [Getting started](docs/guide/getting-started.md#standalone-binary) and use `./dist/ziptwig` wherever the guide shows `./ziptwig`.
+
+For hot reload, run `bun run dev` with the same environment. To run migrations from source, use `bun run migrate:pg`, `bun run migrate:mssql` or `bun run migrate:mysql` with the matching [database configuration](docs/deploy/index.md#postgresql-migrations). Keep credentials and test databases out of Git.
+
+### Preview the website
 
 Run `bun run docs:dev` for the searchable VitePress site. Use `bun run docs:build` to check links and `bun run docs:preview` to review the static build. Serve `docs/.vitepress/dist/` at the site root. The build does not publish it.
 
