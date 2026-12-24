@@ -11,7 +11,7 @@ Distribute the tested server and CLI without changing runtime behavior. Cloud de
 ## Decisions
 
 - Extract the executable from each tested Linux image. Compile on native GitHub-hosted macOS runners. Exercise each archive outside the checkout.
-- Transfer archives and saved images within the same workflow run. Only the publisher can write to GHCR or GitHub Releases. Publish the release after uploading its files and assembling the image index.
+- Transfer archives and saved images within the same workflow run. Only the publisher can write to GHCR or GitHub Releases. Publish the release after uploading its files and verifying the image index on GHCR.
 - Derive release destinations from the repository. Never send readers to an unverified package owner.
 
 ## Risks and trade-offs

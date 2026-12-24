@@ -19,7 +19,7 @@ Start with [Docker](/deploy/containers). If you run ZipTwig without containers, 
 
 These examples start an SQLite deployment. Use an environment without a network `DATABASE_URL` for the standalone example. Export a stable, random `API_KEY` from your secret manager and use your public HTTPS short-link origin without a path.
 
-With access to the private repository, [build the Docker image](#build-from-source). If you have access to a published image instead, set `image` to its full reference pinned by version or digest. The standalone tab assumes you already have the [verified binary](/guide/getting-started#standalone-binary). There is no public release to download.
+For Docker, [choose a versioned image](/guide/getting-started#docker) or [build from source](#build-from-source). The standalone tab assumes you already have the [verified binary](/guide/getting-started#standalone-binary).
 
 ::: code-group
 

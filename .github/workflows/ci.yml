@@ -75,6 +75,7 @@ jobs:
       - name: Select SemVer and render release notes
         id: release
         if: >-
+          github.repository == 'ziptwig/ziptwig' && vars.RELEASES_ENABLED == 'true' &&
           github.ref == 'refs/heads/main' && github.ref_protected &&
           (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         run: bun --no-env-file tools/release.ts >> "$GITHUB_OUTPUT"
@@ -233,7 +234,7 @@ jobs:
 
   publish:
     if: >-
-      github.repository == 'ziptwig/ziptwig' &&
+      github.repository == 'ziptwig/ziptwig' && vars.RELEASES_ENABLED == 'true' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
       needs.policy.outputs.tag != ''
@@ -251,6 +252,13 @@ jobs:
         with:
           pattern: release-*
           merge-multiple: true
+      - name: Verify and install crane for the multi-architecture index
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo crane.tgz --retry 3 https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz
+          echo '0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0  crane.tgz' | sha256sum -c -
+          tar -xzf crane.tgz crane
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Publish the tested images and GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -258,17 +266,24 @@ jobs:
           version: ${{ needs.policy.outputs.tag }}
         run: |
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          check_main() {
+            test "$(gh api "repos/$GH_REPO" --jq .visibility)" = public
+            test "$(gh api "repos/$GH_REPO/branches/main" --jq 'select(.name == "main" and .protected) | .commit.sha')" = "$GITHUB_SHA"
+          }
+          check_main
           test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$version" --jq "[.[] | select(.ref == \"refs/tags/$version\")] | length")" = 0
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
           archives=(ziptwig-{darwin,linux}-{amd64,arm64}.tar.gz)
           sha256sum "${archives[@]}" CHANGELOG.md > SHA256SUMS
-          printf "\nServer and CLI: \`docker pull %s:%s\`\n" "$image" "$version" >> NOTES.md
+          printf '\nServer and CLI (Linux AMD64 and ARM64):\n\n~~~sh\ndocker pull %s:%s\n~~~\n' \
+            "$image" "$version" >> NOTES.md
           gh release create "$version" --target "$GITHUB_SHA" --draft \
             --title "ZipTwig $version" --notes-file NOTES.md "${archives[@]}" CHANGELOG.md SHA256SUMS
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          trap 'docker logout ghcr.io' EXIT
           sources=()
           for arch in amd64 arm64; do
             docker load -i "image-linux-$arch.tar.gz"
@@ -278,9 +293,17 @@ jobs:
             ref="$image:build-$GITHUB_RUN_ID-$arch"
             docker tag ziptwig:local "$ref"
             docker push "$ref"
-            sources+=("$(docker inspect --type image --format '{{index .RepoDigests 0}}' "$ref")")
+            sources+=(-m "$image@$(crane digest "$ref")")
           done
-          docker buildx imagetools create --tag "$image:$version" "${sources[@]}"
-          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          candidate="$image:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          crane index append -t "$candidate" "${sources[@]}"
+          digest=$(crane digest "$candidate")
+          crane manifest "$image@$digest" | jq -e \
+            '[.manifests[].platform | .os + "/" + .architecture] | sort == ["linux/amd64","linux/arm64"]'
+          check_main
+          crane copy --no-clobber "$image@$digest" "$image:$version"
+          test "$(crane digest "$image:$version")" = "$digest"
+          check_main
           gh release edit "$version" --draft=false --latest
-          docker buildx imagetools create --tag "$image:latest" "$image:$version"
+          crane tag "$image@$digest" latest
+          test "$(crane digest "$image:latest")" = "$digest"

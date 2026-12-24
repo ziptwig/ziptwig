@@ -7,7 +7,6 @@ import { releaseWindow } from "../../tools/release";
 const script = resolve("tools/release.ts");
 const env = {
 	PATH: Bun.env.PATH,
-	GITHUB_EVENT_NAME: "workflow_dispatch",
 	GIT_CONFIG_GLOBAL: "/dev/null",
 	GIT_CONFIG_SYSTEM: "/dev/null",
 	GIT_AUTHOR_NAME: "Fixture",
@@ -28,7 +27,12 @@ function add(message: string) {
 }
 
 function release() {
-	return run(process.execPath, "--no-env-file", script);
+	return run(
+		process.execPath,
+		"--no-env-file",
+		"--eval",
+		`import { prepareRelease } from ${JSON.stringify(script)}; await prepareRelease();`,
+	);
 }
 
 beforeEach(() => {
@@ -40,15 +44,26 @@ beforeEach(() => {
 
 afterEach(() => rmSync(cwd, { force: true, recursive: true }));
 
-test("alternate Monday windows cross months and years; manual runs do not wait", () => {
+test("the launch embargo applies to scheduled and manual releases", () => {
+	const before = new Date("2026-12-31T23:59:59.999Z");
+	for (const event of ["schedule", "workflow_dispatch"]) {
+		expect(releaseWindow(event, before)).toBeFalse();
+		expect(releaseWindow(event, new Date("2027-01-01T00:00:00Z"))).toBe(event === "workflow_dispatch");
+	}
+});
+
+test("only alternate Mondays qualify for scheduled releases", () => {
 	for (const [date, eligible] of [
-		["2026-12-28", false],
+		["2027-01-01", false],
+		["2027-01-02", false],
 		["2027-01-04", true],
+		["2027-01-05", false],
 		["2027-01-11", false],
 		["2027-01-18", true],
 		["2027-01-25", false],
 		["2027-02-01", true],
 		["2027-12-27", false],
+		["2028-01-01", false],
 		["2028-01-03", true],
 	] as const) {
 		const now = new Date(`${date}T00:00:00Z`);
@@ -60,18 +75,19 @@ test("alternate Monday windows cross months and years; manual runs do not wait",
 });
 
 test("initial release includes the complete history", async () => {
-	expect(release()).toBe("tag=v0.1.0");
+	expect(release()).toBe("tag=v1.0.0");
+	expect(await Bun.file(join(cwd, "notes/NOTES.md")).text()).toStartWith("## v1.0.0 ");
 	expect(await Bun.file(join(cwd, "notes/CHANGELOG.md")).text()).toContain("support custom domains");
 });
 
 test("maintenance waits for a releasable change and appears in its notes", async () => {
-	run("git", "tag", "v0.1.0");
+	run("git", "tag", "v1.0.0");
 	expect(release()).toBe("");
 	add("docs: explain domain setup");
 	expect(release()).toBe("");
 	add("fix(api): reject duplicate aliases");
 	run("git", "tag", "docs-preview");
-	expect(release()).toBe("tag=v0.1.1");
+	expect(release()).toBe("tag=v1.0.1");
 	const notes = await Bun.file(join(cwd, "notes/NOTES.md")).text();
 	expect(notes).toContain("reject duplicate aliases");
 	expect(notes).toContain("explain domain setup");

@@ -32,7 +32,7 @@ Full catalog output has been truncated when piped from Docker. For scripts, use 
 
 ## Use an AI agent
 
-The source repository is private. If you have an authorized checkout, install the skills from that local copy. For example, from the project where Codex will use the skill:
+Install the skills from a local checkout. For example, from the project where Codex will use the skill:
 
 ```sh
 bunx skills add /path/to/ziptwig --skill ziptwig-cli --agent codex

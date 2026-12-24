@@ -14,7 +14,7 @@ As an operator, I want one verified download or image containing the server and 
 
 ## Functional requirements
 
-- **FR-001: Downloadable server and CLI.** ZipTwig must distribute a single server and CLI executable per supported platform, with checksums, and publish its tested Linux images through GHCR.
+- **FR-001: Downloadable server and CLI.** ZipTwig must distribute a single server and CLI executable per supported platform, with checksums, and publish the tested Linux image index through GHCR.
 
 ## Success criteria
 

@@ -4,7 +4,7 @@ description: Run ZipTwig locally with SQLite, create a short URL and verify the 
 
 # Getting started
 
-Start with **Docker**. The image and the **standalone binary** both include the server and CLI. The source repository is private. Until the first release, you need a checkout to build the Docker image. You don’t need Bun on the host.
+Start with **Docker**. The image and the **standalone binary** both include the server and CLI. You don’t need Bun on the host.
 
 Use one Bash or Zsh session with [curl 7.82 or newer](https://curl.se/docs/manpage.html#--json). The examples create a local SQLite database. If you already have a test server, set `DEFAULT_ORIGIN` and `API_KEY` for that installation and [skip to link creation](#create-a-short-link). The examples assume the default settings and no URL path prefix.
 
@@ -19,14 +19,21 @@ export DEFAULT_ORIGIN=http://127.0.0.1:8787
 
 ### Docker
 
-Start Docker. From the root of your ZipTwig checkout, build the image:
+Start Docker and [set the administrator key and origin](#start-a-local-server) first. Once `v1.0.0` is published, pull the image for Linux AMD64 or ARM64:
+
+```sh
+image=ghcr.io/ziptwig/ziptwig:v1.0.0
+docker pull "$image"
+```
+
+If the image isn’t available, build from the root of your ZipTwig checkout instead:
 
 ```sh
 image=ziptwig:local
 docker build -t "$image" .
 ```
 
-If you have access to a published image, skip the build and set `image` to its full reference instead, for example `image=ghcr.io/ziptwig/ziptwig:latest`. Pin a version or digest for production.
+Pin a version or digest for production. The `latest` tag moves with each stable release.
 
 Start the server:
 

@@ -4,7 +4,7 @@ description: Operate ZipTwig with Docker Compose or Podman and keep its database
 
 # Containers
 
-The [Docker quick start](/guide/getting-started#docker) shows how to set `image` and build from a checkout. The source repository is private. If you have access to a published Linux image, set `image` to its full reference and pin a version or digest.
+The [Docker quick start](/guide/getting-started#docker) shows how to set `image` for GHCR or a local build. Pin a version or digest for production.
 
 ## Run CLI commands
 

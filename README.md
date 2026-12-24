@@ -38,16 +38,22 @@ export DEFAULT_ORIGIN=http://127.0.0.1:8787
 
 ### Docker
 
-From the repository root, build the Linux image and start the server:
+Once `v1.0.0` is published, set `image=ghcr.io/ziptwig/ziptwig:v1.0.0` and skip the build. To build from a checkout instead, run these commands from the repository root:
 
 ```sh
-docker build -t ziptwig:local .
-docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
-  -e API_KEY -e DEFAULT_ORIGIN -v ziptwig-data:/var/lib/ziptwig \
-  ziptwig:local
+image=ziptwig:local
+docker build -t "$image" .
 ```
 
-The named volume keeps your links when you replace the container. If you have access to a published image, skip the build and replace `ziptwig:local` with the versioned image reference. See [Docker Compose, PostgreSQL and Podman](docs/deploy/containers.md) for other setups.
+Start the server with the image you chose:
+
+```sh
+docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
+  -e API_KEY -e DEFAULT_ORIGIN -v ziptwig-data:/var/lib/ziptwig \
+  "$image"
+```
+
+The named volume keeps your links when you replace the container. See [Docker Compose, PostgreSQL and Podman](docs/deploy/containers.md) for other setups.
 
 ### Standalone executable
 
@@ -101,7 +107,7 @@ Use `list` to discover commands and `help short-url:create` to inspect options. 
 
 ### Use ZipTwig with an AI agent
 
-You need a checkout of the private repository. From the project where you use your agent, install the [ZipTwig skills](skills/) with the [Skills CLI](https://github.com/vercel-labs/skills). Replace `/path/to/ziptwig` with the checkout’s absolute path:
+From the project where you use your agent, install the [ZipTwig skills](skills/) with the [Skills CLI](https://github.com/vercel-labs/skills). Replace `/path/to/ziptwig` with the checkout’s absolute path:
 
 ```sh
 bunx skills add /path/to/ziptwig

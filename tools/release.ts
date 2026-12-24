@@ -2,14 +2,19 @@ import { $ } from "bun";
 
 const cliff = ["git-cliff", "--offline", "--no-exec"];
 
-// ISO week 53 would put two odd weeks in a row at the year boundary.
+const launch = Date.UTC(2027, 0, 1);
+const day = 86_400_000;
+
 export function releaseWindow(event: string, now: Date) {
+	if (now.getTime() < launch) return false;
 	if (event === "workflow_dispatch") return true;
-	const weeks = Math.floor((now.getTime() - Date.UTC(2027, 0, 4)) / (7 * 86_400_000));
-	return event === "schedule" && weeks >= 0 && weeks % 2 === 0;
+	if (event !== "schedule") return false;
+	// Count from a fixed Monday: ISO week 53 can put two odd weeks in a row.
+	const days = Math.floor((now.getTime() - Date.UTC(2027, 0, 4)) / day);
+	return days >= 0 && days % 14 === 0;
 }
 
-async function prepareRelease() {
+export async function prepareRelease() {
 	const context = await $`${cliff} --unreleased --context`.arrayBuffer();
 	const changes =
 		await $`jq 'any(.[].commits[]; .breaking or .group != "Maintenance")' < ${context}`.json();

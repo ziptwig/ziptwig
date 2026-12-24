@@ -54,6 +54,12 @@ bun run spec:check
 
 Keep installable agent skills in `skills/` and contributor skills in `.agents/skills/internal/ziptwig/<area>/<name>/`. Run `bunx skills add . --list` from the repository root to check which skills the [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/creating-skills.md#skill-discovery) finds.
 
+## AI-assisted coding
+
+AI tools are optional. You’re responsible for everything you submit. Review the full diff, keep it focused and be ready to explain why each change is needed. Test the behavior yourself, including failure cases, and report what you actually ran.
+
+Use synthetic examples. Keep secrets, private URLs, visitor data and production logs out of prompts and shared context. Only share code you’re authorized to share. Check suggested commands and dependencies before running them, especially when they affect permissions or access to data.
+
 ## Open a pull request
 
 Use `<type>/<kebab-case>` for the branch and [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for **every** commit and the PR title. For example, use `fix/redirect-loop` and `fix(api): reject redirect loops`. Supported types are `feat`, `fix`, `perf`, `revert`, `docs`, `style`, `refactor`, `test`, `build`, `ci` and `chore`. Dependabot may use its own branch prefix.
@@ -136,23 +142,21 @@ Both comparisons write `.local/contract-coverage.json`. Review the [compatibilit
 
 ## Automatic releases
 
-A **protected `main` branch** is required for both scheduled and manual releases. Without branch protection or an applicable ruleset, CI runs checks but skips version selection and publishing.
+Releases require a public repository, **protected `main`** and the repository variable `RELEASES_ENABLED=true`. Follow the [launch checklist](.github/launch/README.md) before enabling publication.
 
-[CI and releases](https://github.com/ziptwig/ziptwig/actions/workflows/ci.yml) schedules an upstream drift check every Monday at **00:00 UTC**. Every other Monday, starting **4 January 2027**, the same run can select a stable release. The two-week interval continues across month and year boundaries. To request an earlier release, choose **Actions → CI and releases → Run workflow → main**. A manual run skips the wait, not the checks.
+At **00:00 UTC on 1 January 2027**, the launch operator makes the repository public, protects `main` and dispatches [CI and releases](https://github.com/ziptwig/ziptwig/actions/workflows/ci.yml). The weekly Monday upstream check runs at 00:00 UTC and considers a release every other week starting **4 January 2027**. After launch time, **Run workflow → main** skips the wait for the next window, not the checks.
 
-The first eligible release uses `v0.1.0`. After that, the highest-impact change since the last stable tag determines the version:
+The first eligible release uses `v1.0.0`. After that, the highest-impact change since the last stable tag determines the version:
 
 | Squash commit | Release |
 | --- | --- |
-| `!` or a breaking-change footer | Major, including before 1.0 |
+| `!` or a breaking-change footer | Major |
 | `feat` | Minor |
 | `fix`, `perf`, `revert` | Patch |
 | Only other changes, or no changes | No release |
 
-Don’t edit the source version or push release tags. [git-cliff](https://git-cliff.org/) generates the changelog. CI stamps the selected version into the build workspace before testing. Only the publish job has write access to releases and packages in this workflow. It checks that the tested revision is still the tip of `main`, stages four archives, `CHANGELOG.md` and `SHA256SUMS` in a draft, then publishes the versioned multi-architecture image. It checks the branch tip again before publishing the release and updating the image’s `latest` tag.
+Don’t edit the source version or push release tags. [git-cliff](https://git-cliff.org/) generates the changelog. CI stamps the selected version before testing. Only the publisher in `ziptwig/ziptwig` can write releases and images. It stages four archives, `CHANGELOG.md` and `SHA256SUMS` in a draft, verifies the multi-architecture image digest on GHCR and rechecks `main` before publishing the release and updating `latest`.
 
-Only `ziptwig/ziptwig` publishes releases. If publication fails, inspect the draft, tag and registry before retrying. GitHub Releases and GHCR are separate services. Never reuse a published version.
-
-GitHub Releases in a private repository require read access. GHCR manages [package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) separately. Keep new packages private unless the owner explicitly approves public distribution. Before announcing a release, verify that the intended users can download the archives and pull both `ghcr.io/ziptwig/ziptwig:<release-tag>` and `ghcr.io/ziptwig/ziptwig:latest`.
+GitHub Releases and GHCR can fail independently. Inspect the draft, tag and image before retrying. Never reuse a published version. [GHCR visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) is separate from repository visibility. Get owner approval before making anything public.
 
 Contributions use the [MIT license](LICENSE), except for files with their own terms, including [Spec Kit](.specify/LICENSE).
