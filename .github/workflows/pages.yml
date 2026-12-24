@@ -1,0 +1,80 @@
+name: Publish documentation
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify and install Bun 1.5.0
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLo bun.zip --retry 3 https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64-baseline.zip
+          echo '95e57eecbe15d4570b0353bad0e9eee33656c8a4e533aee867781adbe2da701d  bun.zip' | sha256sum -c -
+          unzip -q bun.zip
+          echo "$RUNNER_TEMP/bun-linux-x64-baseline" >> "$GITHUB_PATH"
+      - name: Build the public site
+        run: |
+          bun install --frozen-lockfile
+          bun run docs:build --outDir "$RUNNER_TEMP/site"
+          sed -i 's|<loc>https://ziptwig\.org/|<loc>https://ziptwig.github.io/|g' "$RUNNER_TEMP/site/sitemap.xml"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: publish-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
+      - name: Sync generated files to the Pages repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo 'Superseded by a newer push to main.'
+            exit 0
+          fi
+          test -s site/index.html
+          grep -q '<loc>https://ziptwig.github.io/' site/sitemap.xml
+          umask 077
+          key="$RUNNER_TEMP/pages-key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$PAGES_DEPLOY_KEY" > "$key"
+          unset PAGES_DEPLOY_KEY
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          git clone --depth 1 --branch main git@github.com:ziptwig/ziptwig.github.io.git pages
+          rsync -a --delete --exclude='.git' --exclude='/CNAME' site/ pages/
+          cd pages
+          touch .nojekyll
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'Site is already up to date.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update ZipTwig documentation'
+          git push origin HEAD:main
