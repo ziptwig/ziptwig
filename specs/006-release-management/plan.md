@@ -15,6 +15,7 @@ Keep installation and the first redirect in the README, operating instructions i
 - Serialize publication. Use pinned git-cliff to select the next version and group changes. `feat` increments minor; `fix`, `perf` and `revert` increment patch; breaking changes take precedence. Start at `v1.0.0`. Skip publication when there are no releasable commits.
 - Stamp the version in the build workspace before testing. Attach the complete `CHANGELOG.md` to the release and use the new section for GitHub release notes. The repository keeps its source build version; no generated commit, approval token or second workflow is needed.
 - Publish only from the current protected `main` revision of public `ziptwig/ziptwig`. Use read-only, SHA-pinned build jobs. The publisher consumes this run’s files without checking out or executing the application. Use the built-in token for GitHub and GHCR. Verify the versioned index digest before publishing the draft, then update `latest`.
+- For `v1.0.0` only, compare both public tags with the tested index before and after cleanup. Check the original GHCR version by ID and digest and require exactly one tag, `bootstrap`. Delete by version ID with the publisher’s `GITHUB_TOKEN`. A failed check stops cleanup without repeating publication.
 
 ## Risks and trade-offs
 

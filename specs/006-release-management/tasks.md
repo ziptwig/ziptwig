@@ -10,3 +10,4 @@
 - [x] T003 Gate publication on the checked revision and all builds. Restrict write permissions to the publisher.
 - [x] T004 Generate semantic versions, release notes and the complete changelog. Verify first release, increments, breaking changes, maintenance-only periods and manual releases.
 - [x] T005 Validate the workflow, build and documentation. Check repository protections and required GitHub checks.
+- [x] T006 Exercise first-release cleanup with a matching bootstrap, changed metadata and missing or mismatched release tags. Verify both public tags after deletion.

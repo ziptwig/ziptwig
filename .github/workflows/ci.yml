@@ -260,6 +260,7 @@ jobs:
           tar -xzf crane.tgz crane
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Publish the tested images and GitHub Release
+        id: publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -307,3 +308,32 @@ jobs:
           gh release edit "$version" --draft=false --latest
           crane tag "$image@$digest" latest
           test "$(crane digest "$image:latest")" = "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Remove the bootstrap image after the first public release
+        if: needs.policy.outputs.tag == 'v1.0.0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INDEX_DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          image=ghcr.io/ziptwig/ziptwig
+          bootstrap=sha256:52217f28841cae24e59e883d6336fe2890dc491356287d89aa1ecae5f6840498
+          version_path=orgs/ziptwig/packages/container/ziptwig/versions/1838989360
+          [[ "$INDEX_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$INDEX_DIGEST" != "$bootstrap" ]]
+
+          # Do not use the publisher's registry credentials for public pull checks.
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          check_tags() {
+            test "$(crane digest "$image:v1.0.0")" = "$INDEX_DIGEST"
+            test "$(crane digest "$image:latest")" = "$INDEX_DIGEST"
+          }
+          gh api repos/ziptwig/ziptwig/releases/tags/v1.0.0 | jq -se \
+            'length == 1 and (.[0] | .draft == false and .prerelease == false and .tag_name == "v1.0.0")'
+          check_tags
+          test "$(crane digest "$image:bootstrap")" = "$bootstrap"
+          gh api "$version_path" | jq -se --arg digest "$bootstrap" \
+            'length == 1 and (.[0] | .id == 1838989360 and .name == $digest and .metadata.container.tags == ["bootstrap"])'
+          gh api --method DELETE "$version_path"
+          check_tags

@@ -5,8 +5,8 @@
 ## Before launch
 
 - [ ] Review the source, Git history, issues, pull requests, Actions logs and artifacts for private data. Check licenses, release notes and build contents. Merge the reviewed changes and confirm **Merge gate** passed on the approved `main` commit.
-- [ ] Confirm there’s no `v1.0.0` draft, tag, release or image. Check that the GHCR package is absent or linked to this repository with Actions write access. Publishing uses `GITHUB_TOKEN`; don’t give the workflow an administrator token.
-- [ ] With owner approval, set the Actions repository variable `RELEASES_ENABLED=true`. This opts into [recurring releases](../../CONTRIBUTING.md#automatic-releases) as well. Keep the launch operator’s authenticated machine online and awake. Disable the variable to cancel before cutover.
+- [ ] Confirm there’s no `v1.0.0` draft, tag, release or image. The public [GHCR package](https://github.com/orgs/ziptwig/packages/container/package/ziptwig) should contain only the original `bootstrap` image. Verify that `ziptwig/ziptwig` has [package admin access](https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package) for cleanup with `GITHUB_TOKEN`. Don’t add a personal token to the workflow.
+- [ ] With owner approval, set the Actions repository variable `RELEASES_ENABLED=true`. This opts into [recurring releases](../../CONTRIBUTING.md#automatic-releases) as well. Confirm the hosted launch check passed for the approved revision. Disable the variable to cancel before cutover.
 
 ## At midnight UTC
 
@@ -16,7 +16,7 @@
 
 ## Verify before announcing
 
-- [ ] After the first push, review **every version and tag** in the [GHCR package](https://github.com/orgs/ziptwig/packages/container/ziptwig). Only change [package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) to public if all versions are approved for distribution. Public source does not make the package public. This change is permanent and exposes the entire package.
+- [ ] Confirm `bootstrap` is gone. After publishing `v1.0.0`, the workflow checks both public release tags, deletes only the original bootstrap version and checks both tags again. If cleanup fails, inspect the package and release before taking action. Don’t rerun publication to retry cleanup.
 - [ ] Check the release has four archives, `CHANGELOG.md` and `SHA256SUMS`. Verify [the archive for your platform](../../docs/guide/getting-started.md#standalone-binary) and confirm `/rest/health` reports `1.0.0`. Test downloads signed out.
 - [ ] Without registry credentials, check that both tags share one index digest with `linux/amd64` and `linux/arm64`. Follow the [quick start](https://ziptwig.github.io/guide/getting-started#docker) with fresh data.
 
