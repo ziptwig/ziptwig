@@ -4,9 +4,9 @@ description: Run ZipTwig locally with SQLite, create a short URL and verify the 
 
 # Getting started
 
-Start with **Docker** or use the **standalone binary**. Both include the server and CLI. You can build the Docker image from a ZipTwig checkout without installing Bun. If you have access to a published image or release archive, you don’t need a checkout.
+Start with **Docker**. The image and the **standalone binary** both include the server and CLI. The source repository is private. Until the first release, you need a checkout to build the Docker image. You don’t need Bun on the host.
 
-Use one Bash or Zsh session with [curl 7.82 or newer](https://curl.se/docs/manpage.html#--json). The examples create a local SQLite database. If you already have a server, set `DEFAULT_ORIGIN` and `API_KEY` for that installation and [skip to link creation](#create-a-short-link).
+Use one Bash or Zsh session with [curl 7.82 or newer](https://curl.se/docs/manpage.html#--json). The examples create a local SQLite database. If you already have a test server, set `DEFAULT_ORIGIN` and `API_KEY` for that installation and [skip to link creation](#create-a-short-link). The examples assume the default settings and no URL path prefix.
 
 ## Start a local server
 
@@ -26,7 +26,7 @@ image=ziptwig:local
 docker build -t "$image" .
 ```
 
-If you have access to a [published image](https://github.com/ziptwig/ziptwig/pkgs/container/ziptwig), skip the build and set `image` to its full reference instead, for example `image=ghcr.io/ziptwig/ziptwig:latest`. Pin a version for production.
+If you have access to a published image, skip the build and set `image` to its full reference instead, for example `image=ghcr.io/ziptwig/ziptwig:latest`. Pin a version or digest for production.
 
 Start the server:
 
@@ -39,7 +39,7 @@ The named volume keeps your links when you replace the container. Continue to [c
 
 ### Standalone binary
 
-The links below point to the latest stable [GitHub Release](https://github.com/ziptwig/ziptwig/releases). They won’t work until the first release is published. Until then, use [Docker](#docker).
+Until the first stable release, use [Docker](#docker) with a local checkout. After that, the links below point to the latest [GitHub release](https://github.com/ziptwig/ziptwig/releases). You’ll need repository access while the project is private.
 
 Run `uname -sm` and choose the matching archive:
 
@@ -50,15 +50,20 @@ Run `uname -sm` and choose the matching archive:
 | macOS Apple silicon | [ziptwig-darwin-arm64.tar.gz](https://github.com/ziptwig/ziptwig/releases/latest/download/ziptwig-darwin-arm64.tar.gz) |
 | macOS Intel | [ziptwig-darwin-amd64.tar.gz](https://github.com/ziptwig/ziptwig/releases/latest/download/ziptwig-darwin-amd64.tar.gz) |
 
-Download one archive and [SHA256SUMS](https://github.com/ziptwig/ziptwig/releases/latest/download/SHA256SUMS) into an empty directory. For example, on Linux AMD64:
+Download one archive and [SHA256SUMS](https://github.com/ziptwig/ziptwig/releases/latest/download/SHA256SUMS) from the same release into an empty directory. For a private release, sign in with [GitHub CLI](https://cli.github.com/) using an account with read access. Set `archive` to the filename for your platform. This example uses Linux AMD64:
+
+```sh
+archive=ziptwig-linux-amd64.tar.gz
+gh release download -R ziptwig/ziptwig --pattern "$archive" --pattern SHA256SUMS
+```
+
+For publicly accessible assets, you can use `curl` instead:
 
 ```sh
 base=https://github.com/ziptwig/ziptwig/releases/latest/download
 archive=ziptwig-linux-amd64.tar.gz
 curl -fLO "$base/$archive" && curl -fLO "$base/SHA256SUMS"
 ```
-
-For a private repository, sign in with [GitHub CLI](https://cli.github.com/) using an account with read access. Set `archive` to your platform’s filename and run `gh release download -R ziptwig/ziptwig --pattern "$archive" --pattern SHA256SUMS` instead of `curl`.
 
 Verify the archive before extracting it:
 
@@ -98,8 +103,8 @@ Look for `"status":"pass"`. If the connection fails or you see `503`, [check the
 In `http://127.0.0.1:8787/article`, the short code is `article`. Set `customSlug` to choose that part of the link, or omit it to let ZipTwig generate a short code.
 
 ```sh
-curl "$DEFAULT_ORIGIN/rest/v3/short-urls" \
-  -H "X-Api-Key: $API_KEY" \
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- "$DEFAULT_ORIGIN/rest/v3/short-urls" \
   --json '{
     "longUrl": "https://example.org/article",
     "customSlug": "article",
@@ -118,7 +123,7 @@ Expect `200 OK`. Here are the fields you’ll use next:
 }
 ```
 
-Share `shortUrl` with visitors. Use `shortCode` in API paths.
+Use `shortCode` in API paths. The loopback `shortUrl` in this example works only on your machine. To share links with visitors, [configure a public domain](/guide/security#put-the-server-behind-a-reverse-proxy).
 
 If you get [`non-unique-slug`](/api/error/non-unique-slug), another link on this domain already uses `article`. If it’s the link you created earlier, continue below. Otherwise, change `customSlug`, retry the request and replace `article` in the following commands with the returned `shortCode`.
 
@@ -138,8 +143,8 @@ Lowercase `-i` shows the headers. This `GET` counts one visit but doesn’t foll
 ## Read the report
 
 ```sh
-curl "$DEFAULT_ORIGIN/rest/v3/short-urls/article/visits" \
-  -H "X-Api-Key: $API_KEY"
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- "$DEFAULT_ORIGIN/rest/v3/short-urls/article/visits"
 ```
 
 On a fresh database, `visits.pagination.totalItems` is `1`. Each additional tracked `GET` adds another visit. If the count is off, [check tracking and report filters](/guide/troubleshooting#visit-count).

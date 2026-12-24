@@ -21,9 +21,9 @@ Run `docker exec ziptwig /usr/local/bin/ziptwig help short-url:visits` or `./zip
 | One tag | `tag:visits docs` across domains; add `--domain DEFAULT` to limit it to the default domain |
 | One domain's links | `domain:visits DEFAULT` or `domain:visits go.example.org` |
 | All linked visits | `visit:non-orphan`, optionally with `--domain DEFAULT` or a custom hostname |
-| Unmatched requests | `visit:orphan` with optional `--domain DEFAULT` or a custom hostname and `--type invalid_short_url`, `base_url` or `regular_404` |
+| Unmatched requests | `visit:orphan` with optional `--domain DEFAULT` or a custom hostname and `--type invalid_short_url`, `base_url` or `regular_404`; the domain filter matches text in the visited URL |
 
-Use `--start-date` and `--end-date` with explicit UTC offsets. CLI reports include potential bots. `--format=paginated` prints all pages, not just the first. For counts, aggregate locally with a CSV parser, not a line count. Do not fetch a short URL with `GET` to verify a count; that can record another visit.
+Use `--start-date` and `--end-date` with explicit UTC offsets for inclusive bounds. CLI reports include potential bots. `--format=paginated` prints all pages, not just the first. For large HTTP reports, set a positive `itemsPerPage` and stop at `visits.pagination.pagesCount`; requests past the last page can fail. The global `/visits` totals do not take report filters. Use the filtered detail report's `visits.pagination.totalItems` for an HTTP count, or count CSV records with a parser rather than counting lines. Do not fetch a short URL with `GET` to verify a count; that can record another visit.
 
 ## Configure or diagnose live delivery
 
@@ -75,7 +75,7 @@ An already-running `visit:locate` makes the second command skip with exit status
 
 ## Keep reporting separate from changes
 
-`short-url:visits-delete` removes all visits for one link, not the link itself. `visit:orphan-delete` removes **all** orphan visits in the database. Neither supports filtered deletion. Do not broaden a request for a subset. Confirm scope and backup before any deletion, then verify the result with the corresponding report.
+`short-url:visits-delete` removes all visits for one link and resets its count without deleting the link. This can make a link that reached its visit limit available again. `visit:orphan-delete` removes **all** orphan visits in the database. Neither supports filtered deletion. Do not broaden a request for a subset. Confirm scope and backup before any deletion, then verify the result with the corresponding report.
 
 `visit:locate` processes pending locations. Add `--retry` to revisit empty results too. Only use `--retry --all` after approval to replace existing locations: anonymized addresses can reduce precision. Check that a valid GeoLite file is available first. Run privately because output can include IP addresses. A backfill cannot recover addresses that were never stored.
 
@@ -85,7 +85,7 @@ Put `--geolite-db-path=/path/to/GeoLite2-City.mmdb` before `visit:download-db` o
 
 Use `--geolite-download-url` only with a public, credential-free mirror URL. Keep `GEOLITE_LICENSE_KEY` and any private or signed `GEOLITE_DOWNLOAD_URL` in the environment, not in arguments. Set `--trust-cf-connecting-ip=true` only if a trusted proxy overwrites `CF-Connecting-IP` and clients cannot reach the origin directly.
 
-On versions with GeoLite2 hot reload, replace the configured file atomically from the same directory. The server loads a valid replacement without restarting, keeps its old reader on reload failure, and does not change stored visits.
+On a native server configured to use GeoLite2, replace the configured file atomically from the same directory. The server loads a valid replacement without restarting, keeps its old reader on reload failure, and does not change stored visits.
 
 ## Use Cloudflare headers on Bun
 

@@ -50,26 +50,26 @@ const titles: Record<string, string> = {
 }
 const notes: Record<string, string> = {
   listShortUrls: 'Read `shortUrls.data` and `shortUrls.pagination`. See [filter examples](/guide/links#find-links-by-tag-domain-and-status).',
-  createShortUrl: 'Set `customSlug` to choose the short code, or omit it to let ZipTwig generate one. No two links on the same domain can use the same short code. [Create your first link](/guide/getting-started#create-a-short-link).',
-  shortenUrl: 'Prefer POST. This operation puts the key in the URL and creates a link. Send exactly one `apiKey`. The `txt` format returns plain text. Do not use this endpoint to check whether a destination already has a short link.',
-  getShortUrl: 'Use the `shortCode` from creation, not the full URL. Pass `domain` only for a custom hostname.',
-  deleteShortUrl: 'A [422 problem](/api/error/invalid-short-url-deletion) means the deletion threshold protects this link.',
-  editShortUrl: 'Omitted fields stay unchanged. Providing `tags` replaces the list.',
+  createShortUrl: 'Use `customSlug` to choose a code, or omit it to generate one. A code is unique within its domain. `findIfExists: true` may return a matching link without changing it. Compare the returned code, domain and fields with what you requested.',
+  shortenUrl: 'Prefer `POST /rest/v3/short-urls`, which keeps the key out of the URL. This older endpoint requires exactly one scalar `apiKey` query parameter. Set `format=txt` for plain text. Both GET and HEAD can create a link; neither is a lookup.',
+  getShortUrl: 'Use the URL-encoded `shortCode`, not the full short URL. For a custom domain, pass its hostname and any non-default port in `domain`. This endpoint returns stored metadata without evaluating redirect rules or counting a visit.',
+  deleteShortUrl: 'By default, the API [blocks deletion](/api/error/invalid-short-url-deletion) at 15 visits or more. A successful deletion removes both the link and its visit history.',
+  editShortUrl: 'Providing `tags` replaces the list; `[]` clears it. Omitted fields normally stay unchanged. If you send `longUrl` without `title` and an automatic title lookup succeeds, ZipTwig saves the new title and clears omitted validity dates and visit limits. Send the existing `title` explicitly, including `null` if there is none, to avoid the lookup.',
   setShortUrlRedirectRules: 'Replaces every rule. An empty list or omitted `redirectRules` clears them. ZipTwig also accepts PATCH with the same body and response. See [rule syntax and priority](/guide/links#route-a-campaign-to-another-destination).',
   listTags: 'Read tag names from `tags.data`. For link and visit counts, use [tag statistics](#operation-tagsWithStats).',
   renameTag: 'Send `oldName` and `newName` together. A successful rename returns no body.',
   deleteTags: 'Repeat `tags[]` to select multiple names. This removes tags, not the links they label.',
   tagsWithStats: 'Each item in `tags.data` contains `tag`, `shortUrlsCount` and `visitsSummary`.',
   getGlobalVisits: 'Compare `visits.nonOrphanVisits` and `visits.orphanVisits`. Each provides `total`, `bots` and `nonBots`.',
-  listDomains: 'Read `domains.data`. Use the hostname, not a full URL, for per-domain lookups.',
-  getShortUrlVisits: 'Read `visits.data` and `visits.pagination`. Omit `excludeBots` to include bots. See [report examples](/guide/analytics).',
-  deleteShortUrlVisits: 'Permanently removes the visit history of the selected link.',
-  deleteOrphanVisits: 'Permanently removes visits not associated with a short link. A key configured without access to orphan visits deletes none and receives `deletedVisits: 0`.',
-  setDomainRedirects: 'Send a hostname, not a URL, in `domain`. This does not provision DNS or TLS. A domain-scoped key cannot update another domain and receives a [404 problem](/api/error/domain-not-found).',
+  listDomains: 'Read `domains.data`. The API key determines which domains are visible. For a domain report, use its hostname and any non-default port, or use `DEFAULT` for the default domain.',
+  getShortUrlVisits: 'Read `visits.data` and `visits.pagination`. Omit `excludeBots` to include bots; sending `excludeBots=false` still excludes them. See [report examples](/guide/analytics).',
+  deleteShortUrlVisits: 'Deletes every visit for this link and returns the count in `deletedVisits`. The link remains.',
+  deleteOrphanVisits: 'Deletes orphan visits across the instance. This operation does not accept filters. Author and domain restrictions alone do not prevent deletion. A key with `noOrphanVisits` deletes nothing and receives `deletedVisits: 0`.',
+  setDomainRedirects: 'Send the domain’s hostname with any non-default port, not a URL or `DEFAULT`. Omit fields you want to keep; send `null` to remove an override and fall back to the corresponding global setting. This does not provision DNS or TLS. A domain-scoped key targeting a different domain receives a [404 problem](/api/error/domain-not-found).',
   mercureInfo: 'Read the subscriber credential from `token`, not the upstream schema’s `jwt`. A configured hub refuses restricted keys with a [403 problem](/api/error/forbidden). Without a hub, expect a [501 problem](/api/error/mercure-not-configured). See [live updates](/guide/analytics#subscribe-to-live-updates-with-mercure).',
   health: 'The service returns `application/health+json`, including `status`, `version`, `shlinkVersion` and `links`. A ready database and default domain yield `200` with `status: "pass"`; a failed check yields `503` with `status: "fail"`. The versioned health paths (`/rest/v1/health`, `/rest/v2/health` and `/rest/v3/health`) also work.',
   shortUrl: 'Read the `Location` header. The default redirect is `302`; `REDIRECT_STATUS_CODE` also accepts `301`, `307` and `308`. Use HEAD to check the destination without recording a visit. If no link or fallback destination applies, expect HTML with `404`, not an API problem document.',
-  trackShortUrl: 'Returns `image/gif` even if no link matches the short code. HEAD returns no body and does not record a visit. Check the [visit report](/guide/analytics) to confirm that ZipTwig recorded a visit.',
+  trackShortUrl: 'Returns `image/gif` even if no link matches the short code. HEAD returns no body and does not record a visit. If you need to confirm that a GET recorded a visit, check the [visit report](/guide/analytics).',
 }
 
 // ZipTwig responses not listed explicitly for these operations in the pinned schema.
@@ -121,7 +121,7 @@ function section(method: string, route: string, operation: Operation) {
     const path = route.replace('{version}', '3').replace('{shortCode}', 'article')
       .replace('{domain}', 'DEFAULT').replace('{tag}', 'docs')
     const query = parameters.some(p => p.name === 'itemsPerPage') ? '?itemsPerPage=20' : ''
-    lines.push('```sh\n' + `curl "$DEFAULT_ORIGIN${path}${query}" \\\n  -H "X-Api-Key: $API_KEY"` + '\n```')
+    lines.push('```sh\n' + `printf 'X-Api-Key: %s\\n' "$API_KEY" | \\\n  curl -H @- "$DEFAULT_ORIGIN${path}${query}"` + '\n```')
   }
   if (id === 'health') lines.push('```sh\ncurl -i "$DEFAULT_ORIGIN/rest/health"\n```')
   if (id === 'shortUrl') lines.push('```sh\ncurl -I "$DEFAULT_ORIGIN/article"\n```')

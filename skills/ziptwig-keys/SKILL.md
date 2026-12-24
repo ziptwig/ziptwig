@@ -42,7 +42,7 @@ Standalone:
 
 The command displays the secret once. Save it directly to a secret manager. Do not put it in chat, logs or command arguments. Check the metadata with `api-key:list`.
 
-- `--author-only` restricts access to the key's own links. `--domain-only go.example.org` restricts access to a non-default host. Neither makes a key read-only or excludes orphan visits.
+- `--author-only` restricts which links the key can manage. `--domain-only go.example.org` restricts it to a non-default host and puts new links on that host. These roles still permit edits and deletion, including deletion of visible links' visits. An author can change fallback redirects for custom domains where it owns links, subject to any domain restriction. A domain-scoped key can change fallbacks for its assigned domain. Add `--no-orphan-visits` to block orphan reports and deletion across the instance. Any restriction blocks access to the all-topic Mercure credential.
 - Combine restrictions as needed. Use `--expiration-date` with an explicit timezone. Do not issue an unrestricted key as a substitute for an unsupported permission.
 - Check permissions through the HTTP API with the scoped credential, not through the admin CLI. Verify an allowed and a denied case without disclosing the key.
 

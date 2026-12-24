@@ -8,11 +8,11 @@ Start with `API_KEY` and `DEFAULT_ORIGIN`. Choose [storage](/deploy/) before sta
 
 - **Docker:** Set variables when you create the container. Use `-e API_KEY` to pass the exported secret by name, or `--env-file` with a protected file kept out of version control. Recreate the container to apply changes, keeping its volume or external database. With the [supplied Compose files](/deploy/containers#docker-compose), use `.env.runtime` for optional settings; values explicitly set by the Compose service take precedence. The PostgreSQL override has its own password secret.
 - **Standalone:** Prefer [runtime flags](/cli/#native-runtime-flags) for non-secret settings. Export credentials through your secret manager or load a protected environment file through your service manager. The binary does not read `.env`. Restart it after a change.
-- **Hosted:** Set runtime variables and secrets on the target deployment. The [Worker uploader](/deploy/cloud#cloudflare-workers-and-d1) takes them from its environment and replaces bindings on upload. Keep deployment tokens separate.
+- **Hosted:** Set runtime variables and secrets on the target deployment. The [Worker uploader](/deploy/cloud#cloudflare-workers-and-d1) reads supported settings from its environment and replaces bindings on upload. Keep deployment tokens separate.
 
 The HTTP image's entrypoint is the ZipTwig binary. With `docker run`, put Docker options before the image and ZipTwig flags after it. With `docker exec`, specify `/usr/local/bin/ziptwig` followed by any runtime flags, then the command and its options. Runtime flags override the environment for that process only. Use environment variables for settings shared by the server, health check, and maintenance commands; `docker exec` inherits the container environment, not the server's command-line flags.
 
-Set `image` as shown in [Start ZipTwig](/deploy/#run-the-standalone-server), using a local build or a published release. List the runtime flags with:
+Set `image` as shown in [Start ZipTwig](/deploy/#run-the-standalone-server). List the runtime flags with:
 
 ::: code-group
 
@@ -28,11 +28,13 @@ docker run --rm "$image" --runtime-help
 
 Use `true` or `false` for switches. Leave optional settings unset to use their defaults. An empty string can mean something different. Keep secrets out of arguments, source control, browser code and URLs served to users. Restrict access to the Docker daemon: users who can inspect the container can read its environment.
 
+The compiled executable reads settings in this order: runtime flags, environment, an explicitly selected private JSON file, then defaults. Select the file with `--config` or `ZIPTWIG_CONFIG`. The executable does not search for it. The file must be a regular, non-symlink file with no group or other permissions. It must contain a valid `API_KEY`, `DEFAULT_ORIGIN`, and exactly one of an absolute `SQLITE_PATH` or a PostgreSQL `DATABASE_URL`, even if the environment overrides a value. The file accepts only the settings supported by the native installer; use flags or the environment for others. If you mount the file in Docker, make it readable by the container user. The image's `HOST`, `PORT` and `SQLITE_PATH` environment defaults take precedence over the file.
+
 ## Server and database
 
 | Setting | What to set |
 | --- | --- |
-| `DEFAULT_ORIGIN` | Public origin with scheme, no path or trailing slash. Set this explicitly for Docker: without it, the image falls back to `http://127.0.0.1:8080`, not the published host port. Standalone defaults to `http://127.0.0.1:8787` (with the configured `PORT`). Hosted runtimes require an explicit origin; the Worker uploader requires HTTPS. |
+| `DEFAULT_ORIGIN` | Public HTTP(S) origin without a path, query or fragment. Set it explicitly for Docker: without it, the image falls back to `http://127.0.0.1:8080`, not the published host port. Standalone falls back to `http://127.0.0.1:8787`, using the configured `PORT` if it differs. Hosted runtimes require an explicit origin; the Worker uploader requires HTTPS. |
 | `BASE_PATH` | Empty by default. `/go` mounts **all** routes under `/go`, including `/go/rest/health`. Keep the prefix at the proxy. Use the environment variable in Docker so the built-in health check uses it too. |
 | `HOST`, `PORT` | The HTTP image listens on `0.0.0.0:8080`. Publish it on host loopback, for example `-p 127.0.0.1:8787:8080`, or keep it on a private container network with the proxy. To change the host port, change `8787` in the mapping, not `PORT`. If you change the internal `PORT`, set it in the container environment for the health check and update the container port in the mapping. Standalone defaults to `127.0.0.1:8787`. The public origin does not change the listener. |
 | `SQLITE_PATH` | The image defaults to `/var/lib/ziptwig/ziptwig.sqlite`. Mount persistent storage at `/var/lib/ziptwig` and keep any custom path on that storage. Standalone defaults to `.local/ziptwig.sqlite` relative to the working directory. An explicit `--sqlite-path` selects SQLite even if a network database URL is inherited. |
@@ -47,7 +49,7 @@ Use `true` or `false` for switches. Leave optional settings unset to use their d
 
 | Setting | What it controls |
 | --- | --- |
-| `API_KEY`, `API_KEY_NAME` | Administrator secret (at least 32 printable ASCII characters without spaces) and optional author name. Generate a separate secret for each environment. Docker or standalone can start with an existing [database-managed key](/guide/security#manage-keys-in-the-database) instead of environment credentials. The Worker uploader and supplied Compose files require `API_KEY`. |
+| `API_KEY`, `API_KEY_NAME` | Administrator secret (at least 32 printable ASCII characters without spaces) and optional author name. Generate a separate secret for each environment. Bun server deployments can start without `API_KEY` if the database already has an enabled, unexpired [managed key](/guide/security#manage-keys-in-the-database) and `API_KEYS` is unset. The Worker uploader and supplied Compose files require `API_KEY`. |
 | `API_KEYS` | Optional JSON array of [named credentials and scopes](/guide/security#use-scoped-api-keys). Requires `API_KEY`. Preserve author names when rotating environment keys. |
 | `CORS_ALLOW_ORIGIN` | Defaults to `*`. Prefer a comma-separated list of exact browser origins, with no paths. |
 | `CORS_ALLOW_CREDENTIALS` | `false`. To allow credentials, list exact origins instead of using `*` or `<origin>`. |
@@ -63,7 +65,7 @@ Use `true` or `false` for switches. Leave optional settings unset to use their d
 | `SHORT_URL_MODE` | `strict`. In `loose` mode, ZipTwig converts uppercase ASCII letters in new custom short codes to lowercase. |
 | `MULTI_SEGMENT_SLUGS_ENABLED` | `false`. By default, `docs/start` becomes `docs-start`. Enable this to retain the slash. |
 | `SHORT_URL_TRAILING_SLASH` | `false`. Enable to accept a trailing slash when resolving a short code. |
-| `DELETE_SHORT_URL_THRESHOLD` | `15`. Blocks deletion when a link has more than 15 visits. An explicitly empty value turns protection off. |
+| `DELETE_SHORT_URL_THRESHOLD` | `15`. Blocks API deletion at 15 visits or more. The CLI asks for confirmation at the same threshold unless it was explicitly told to ignore it. An empty environment value turns protection off. |
 | `REDIRECT_STATUS_CODE` | `302`. Also accepts `301`, `307` and `308`. A permanent redirect can remain cached after a destination changes. |
 | `REDIRECT_EXTRA_PATH_MODE` | `default` requires an exact match for the short code. If there is no exact match, `append` adds the extra path to the destination and `ignore` discards it. |
 | `REDIRECT_CACHE_VISIBILITY`, `REDIRECT_CACHE_LIFETIME` | For `301` and `308`, the defaults are `private` and 30 seconds. Set `public` only for redirects that are safe to share between visitors. The lifetime must be a positive number of seconds. Cached redirects can bypass rules, counts and visit limits. |
@@ -80,7 +82,7 @@ Use `true` or `false` for switches. Leave optional settings unset to use their d
 - **Privacy:** `DISABLE_REFERRER_TRACKING`, `DISABLE_UA_TRACKING` and `DISABLE_IP_TRACKING` default to `false`. They affect new records, not existing history. URLs can still contain personal data.
 - **Visit addresses:** With IP tracking enabled, `ANONYMIZE_REMOTE_ADDR=true` masks the last IPv4 octet except for `127.0.0.1` and drops native IPv6 addresses. Set it to `false` only if you intend to retain full IP addresses. `visit:locate` prints stored addresses while updating locations. Protect console logs and database backups.
 - **Location:** In Docker, mount the directory containing the City MMDB and set `GEOLITE_DB_PATH` to its path inside the container. For standalone, start the server with `--geolite-db-path=/path/to/GeoLite2-City.mmdb`. Replace the file atomically in the same directory. The server checks for changes every second and keeps its previous reader if the new file cannot be loaded. Workers use Cloudflare metadata. Use `--trust-cf-connecting-ip=true` only when a [trusted proxy](/guide/security#put-the-server-behind-a-reverse-proxy) overwrites the header and clients cannot bypass the proxy.
-- **Strategy order on Docker or standalone:** Use `--geolocation-strategies=cloudflare,geolite2` to try trusted headers first, or `--geolocation-strategies=geolite2,cloudflare` to prefer the local database. A provider that is unavailable or returns no result falls through to the next one. ZipTwig uses the first result and never combines fields from different sources. The default is `geolite2`, which needs a configured file, mirror or license. In Compose, use `GEOLOCATION_STRATEGIES` for the same comma-separated list.
+- **Strategy order on Docker or standalone:** Use `--geolocation-strategies=cloudflare,geolite2` to try trusted headers first, or reverse the order to prefer the local database. ZipTwig uses the first provider that returns a location and never combines fields from different sources. The default is `geolite2`, which needs a configured file, mirror or license. An error opening the MMDB at startup can stop the server if trusted Cloudflare headers are not configured as an alternative. In Compose, use the same comma-separated list in `GEOLOCATION_STRATEGIES`.
 - **Cloudflare on Docker or standalone:** Use `--geolocation-strategies=cloudflare` for visitor location headers alone. Any list containing `cloudflare` requires `--trust-cf-connecting-ip=true` (`TRUST_CF_CONNECTING_IP=true` in Compose) to use those headers. Enable it only behind a [trusted Cloudflare proxy](/guide/security#put-the-server-behind-a-reverse-proxy). A missing or malformed `CF-IPCountry` makes Cloudflare location unavailable. `XX` and `T1` leave the country blank but retain other fields.
 - **Mercure:** Use `--mercure-public-hub-url` and a separate `MERCURE_JWT_SECRET` of at least 32 characters. `--mercure-internal-hub-url` is optional. `--mercure-version` defaults to `legacy`, and `--mercure-jwt-issuer` to `Shlink`. By default, `--real-time-updates-topics` includes [all four event types](/guide/analytics#subscribe-to-live-updates-with-mercure); pass a comma-separated list to publish only selected types.
 
@@ -211,7 +213,7 @@ docker exec ziptwig /usr/local/bin/ziptwig \
 
 - If another `visit:locate` is already running in the same namespace, the new command skips and exits with status `2`.
 - Server startup, the installer, `visit:download-db` and the refresh step in `visit:locate` wait for the same lease and recheck the file after acquiring it. This avoids downloading the same archive twice when processes share the target file.
-- Installer initialization and explicit `db:create`, `db:migrate`, `migrate:mssql`, `migrate:mysql` and `migrate:pg` calls wait for a separate, shared schema lease. Database transactions still protect migrations.
+- Installer initialization and explicit `db:create`, `db:migrate`, `migrate:mssql`, `migrate:mysql` and `migrate:pg` calls wait for a separate schema lease if those commands share the Redis settings. MySQL and MariaDB still commit DDL as it runs; a lease does not make these migrations transactional.
 
 Blocking commands retry contention for up to three minutes. The owner renews its 30-second lease while working. If ZipTwig cannot confirm the lease, the command fails rather than starting or proceeding to the next protected step. It cannot undo completed changes or interrupt a database operation already in progress.
 

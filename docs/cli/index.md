@@ -22,18 +22,20 @@ docker exec ziptwig /usr/local/bin/ziptwig list --short --format=json
 
 :::
 
-The Docker examples use the running `ziptwig` container from [Getting started](/guide/getting-started#docker). Substitute your container name if it differs. Use `docker exec -it` for prompts, but omit `-it` when piping or redirecting output. The image has no shell or Bun CLI, so invoke `/usr/local/bin/ziptwig` directly. For standalone use, [download and verify the release binary](/guide/getting-started#standalone-binary).
+The Docker examples use the running `ziptwig` container from [Getting started](/guide/getting-started#docker). Substitute your container name if it differs. Use `docker exec -it` for prompts, but omit `-it` when piping or redirecting output. The image has no shell or Bun CLI, so invoke `/usr/local/bin/ziptwig` directly. The standalone examples assume you already have a trusted executable; no release archive is published yet. Substitute the path to your binary for `./ziptwig` below.
 
 For `docker run` examples, set `image` to the [image you built or pulled](/guide/getting-started#docker), for example `image=ziptwig:local`.
 
-The reference pages are generated from the [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1) command catalog pinned by ZipTwig. Use the installed executable’s `help` to check the syntax for that build. `list short-url` lists one command group. `list --short --format=json` includes maintenance and internal commands that the default listing hides.
+The reference uses the pinned [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1) command catalog. Check the installed executable’s `help` for the syntax supported by your build. `list` shows visible commands; `list short-url` shows one group. In JSON, both `list --format=json` and `list --short --format=json` include hidden commands. The full form includes usage, help, arguments and options. The short form gives each command’s name, description and `hidden` flag, with an empty `usage` array and no argument or option definitions. Neither includes the [native operations](#native-executable-operations).
+
+Full catalog output has been truncated when piped from Docker. For scripts, use `list --short --format=json` for discovery, then `help COMMAND --format=json` for details. Check that the output parses as JSON before using it.
 
 ## Use an AI agent
 
-Install [ZipTwig skills](https://github.com/ziptwig/ziptwig/tree/main/skills) from the project where the agent works. For example, to give Codex instructions for short links, tags and redirects:
+The source repository is private. If you have an authorized checkout, install the skills from that local copy. For example, from the project where Codex will use the skill:
 
 ```sh
-bunx skills add ziptwig/ziptwig --skill ziptwig-cli --agent codex
+bunx skills add /path/to/ziptwig --skill ziptwig-cli --agent codex
 ```
 
 Use `ziptwig-server` for setup and maintenance, `ziptwig-visits` for reports and live updates, `ziptwig-keys` for credentials or `ziptwig-import` for migrations from other shorteners. For scoped access or D1, choose `ziptwig-api` to work through the [HTTP API](/api/) instead of opening the database.

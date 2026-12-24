@@ -7,7 +7,7 @@ import { ArrowRight, BookOpen, Coffee, Link2, Music, Tent } from '@lucide/vue'
     <section class="intro" aria-labelledby="headline">
       <div class="lead">
         <h1 id="headline">Short links on<br>your own domain.</h1>
-        <p>ZipTwig is an open-source URL shortener. <a href="/deploy/">Run it yourself</a> on a server or Cloudflare Workers. Change a link’s destination after you share it and choose what to track.</p>
+        <p>ZipTwig is a URL shortener you <a href="/deploy/">host on your own server or Cloudflare Workers</a>. Change where a short link goes after you share it, and decide whether to record visits.</p>
         <nav class="actions" aria-label="Start using ZipTwig">
           <a class="primary" href="/guide/getting-started">Run locally</a>
           <a href="/api/"><BookOpen :size="19" aria-hidden="true" /> API reference</a>
@@ -28,7 +28,7 @@ import { ArrowRight, BookOpen, Coffee, Link2, Music, Tent } from '@lucide/vue'
     <nav class="topics" aria-labelledby="next">
       <div>
         <h2 id="next">After your first link</h2>
-        <p>Already using Shlink? ZipTwig targets the <a href="/guide/compatibility">Shlink 5.2.1 HTTP API</a>. You can use an existing client and <a href="/guide/migration">import your links</a> into a separate database.</p>
+        <p>If you use Shlink, <a href="/guide/compatibility">check how ZipTwig differs from the Shlink 5.2.1 API</a> and test your client before switching. You can <a href="/guide/migration">import your links</a> into a separate database.</p>
       </div>
       <ul>
         <li><a href="/guide/links#route-a-campaign-to-another-destination">Route a campaign</a><span>Send email visitors to a different page using a query parameter.</span></li>

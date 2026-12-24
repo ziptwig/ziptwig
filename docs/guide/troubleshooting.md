@@ -24,11 +24,11 @@ Use `curl -i` to see the HTTP status and problem body together. Check `type` and
 | --- | --- |
 | `curl: option --json: is unknown` | Use curl 7.82 or later. On older versions, replace `--json` with `-H 'Content-Type: application/json' -d` before the same JSON body. |
 | `400` with `non-unique-slug` | Another link on this domain already uses the short code you requested. Retry with a different `customSlug`, or omit that field to let ZipTwig generate a short code. |
-| `400` with `invalid-data` | Check `invalidElements`. For creation, include `longUrl` and send a JSON object, not a quoted JSON string. |
-| `401` | Send `X-Api-Key`. Check that the client and running server use the same secret and that the key is enabled and unexpired. A new shell won’t inherit an earlier shell’s exports. |
-| `403` or a missing link under a restricted key | Check [key scopes](/guide/security#use-scoped-api-keys), the author and the domain. For a custom domain, pass `?domain=go.example.org` on the individual link request. |
-| `422` when deleting | The visit threshold protects the link. Confirm you have the right link and a backup before changing retention settings. |
-| `501` on `/rest/v3/mercure-info` | Live updates aren’t configured. [Read reports](/guide/analytics#read-totals-and-visit-details) or [configure a hub](/guide/analytics#subscribe-to-live-updates-with-mercure). |
+| `400` with `invalid-data` | Check `invalidElements` when present. For creation, include `longUrl` and send a JSON object, not a quoted JSON string. |
+| `401` | Send `X-Api-Key` for management requests. The single-step `/rest/v3/short-urls/shorten` endpoint instead requires `apiKey` in the query string; prefer `POST /rest/v3/short-urls` to keep secrets out of URLs. Check that the key matches the running server's configuration and is enabled and unexpired. |
+| `403`, or `404` for a link an administrator can see | Check [key scopes](/guide/security#use-scoped-api-keys). An out-of-scope link can look like a missing link. On an individual request for a custom-domain link, pass `?domain=go.example.org` with its actual domain. |
+| `422` when deleting a link | The link's recorded visit count has reached `DELETE_SHORT_URL_THRESHOLD` (15 by default). Confirm the target and check your backup before changing the threshold. |
+| `501` on `/rest/v3/mercure-info` | No Mercure hub is configured. This does not mean visit reports are disabled. [Read reports](/guide/analytics#read-totals-and-visit-details) or [configure a hub](/guide/analytics#subscribe-to-live-updates-with-mercure). |
 
 ## The browser client fails but curl works
 
@@ -40,11 +40,11 @@ Use the server origin plus its mount path in the client, without `/rest/v3`. Che
 curl -I "$DEFAULT_ORIGIN/article"
 ```
 
-This shows `Location` without following the redirect or recording a visit. If the hostname is wrong, check the domain on the link and the host forwarded by your proxy. If the destination is wrong, check [redirect rules](/guide/links#route-a-campaign-to-another-destination) and cached permanent redirects. For a missing link, check its validity dates and visit limit as well as the spelling and capitalization of the short code.
+This shows `Location` without following the redirect or recording a visit. If you reach a link on the wrong short domain, check the domain on the link and the host forwarded by your proxy. If `Location` is wrong, check [redirect rules](/guide/links#route-a-campaign-to-another-destination) and any cached permanent redirect. `HEAD` may match different rules from a browser request because the headers, user agent or source address differ. For a missing link, check its validity dates, visit limit and the spelling of the short code. Case matters in the default `strict` mode.
 
 ## The visit count hasn’t changed {#visit-count}
 
-`curl -I` sends `HEAD`. To count a visit, use [the GET example](/guide/getting-started#check-the-redirect). If the count is still unchanged, check [tracking exclusions](/guide/analytics#control-what-you-collect), proxy caching and report filters. Omit `excludeBots` entirely to include possible bots. A successful pixel response alone does not prove a visit was recorded.
+`curl -I` sends `HEAD`. To count a visit, use [the GET example](/guide/getting-started#check-the-redirect). If the count is still unchanged, check [tracking exclusions](/guide/analytics#control-what-you-collect), proxy caching, key scopes and report filters. Omit `excludeBots` entirely to include potential bots. The tracking pixel can return a GIF even when it records no visit.
 
 ## Links disappeared after a restart
 

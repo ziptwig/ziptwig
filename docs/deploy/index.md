@@ -4,7 +4,7 @@ description: Deploy ZipTwig with Docker or the standalone binary, choose a datab
 
 # Deploy ZipTwig
 
-Use [Docker](/deploy/containers) by default. The standalone binary includes the same server and CLI if you run ZipTwig without containers. Choose storage first: links, domains, redirect rules, tags and visit history live in the database, not in the application artifact. See [Configuration](/deploy/configuration) for settings and defaults.
+Start with [Docker](/deploy/containers). If you run ZipTwig without containers, the standalone binary includes the same server and CLI. Links, domains, redirect rules, tags and visit history are stored in the database, so choose where that database will live before starting. See [Configuration](/deploy/configuration) for settings and defaults.
 
 | Target | Storage | When to choose it |
 | --- | --- | --- |
@@ -13,13 +13,13 @@ Use [Docker](/deploy/containers) by default. The standalone binary includes the 
 | Docker or standalone binary | [Microsoft SQL Server 2022](#sql-server-migrations) | You already operate SQL Server and want the server and CLI to share a database. |
 | Docker or standalone binary | [MySQL 8.4 or MariaDB 11.8](#mysql-and-mariadb-migrations) | You already operate one of these engines and want to share a database across instances. |
 | [Cloudflare Workers](/deploy/cloud#cloudflare-workers-and-d1) | D1 | You want a managed Worker and database without a separate application server. |
-| [AWS Lambda](/deploy/cloud#aws-lambda) or [Vercel](/deploy/cloud#vercel) | External PostgreSQL | You want hosted compute and a database that persists across function instances. SQLite is not a fallback. |
+| [AWS Lambda](/deploy/cloud#aws-lambda) or [Vercel](/deploy/cloud#vercel) | External PostgreSQL | Hosted compute needs a database that persists across function instances. These deployments do not fall back to SQLite. |
 
 ## Start ZipTwig {#run-the-standalone-server}
 
-These commands start an SQLite deployment. Export a stable, random `API_KEY` from your secret manager. Set `DEFAULT_ORIGIN` to your public HTTPS short-link origin, without a path.
+These examples start an SQLite deployment. Use an environment without a network `DATABASE_URL` for the standalone example. Export a stable, random `API_KEY` from your secret manager and use your public HTTPS short-link origin without a path.
 
-For Docker, [build the image](#build-from-source) and use `image=ziptwig:local`, or set `image` to a published image reference pinned by version or digest. For standalone, [download and verify the binary from the latest stable GitHub Release](/guide/getting-started#standalone-binary). If no release is available, use Docker.
+With access to the private repository, [build the Docker image](#build-from-source). If you have access to a published image instead, set `image` to its full reference pinned by version or digest. The standalone tab assumes you already have the [verified binary](/guide/getting-started#standalone-binary). There is no public release to download.
 
 ::: code-group
 
@@ -37,9 +37,9 @@ docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
 
 The HTTP image listens on `0.0.0.0:8080` inside the container. The example publishes it only on `127.0.0.1:8787` on the host. The named volume stores `/var/lib/ziptwig/ziptwig.sqlite` and its journal files; reuse the volume when replacing the container. If you use a bind mount instead, make the database directory writable by the image's UID and GID (`65532:65532`, subject to user namespace mapping). For Compose, see [Containers](/deploy/containers#docker-compose).
 
-Run the standalone binary as an unprivileged user under a service manager with a fixed working directory. It listens on `127.0.0.1:8787` by default and creates `.local/ziptwig.sqlite` when `DATABASE_URL` is unset. If the working directory can change between releases, set `--sqlite-path` to an absolute path on persistent local storage. Make its parent directory writable so SQLite can create journal files.
+Run the standalone binary as an unprivileged user under a service manager with a fixed working directory. It listens on `127.0.0.1:8787` by default. Without `DATABASE_URL` or a custom SQLite path, it opens or creates `.local/ziptwig.sqlite`. If the working directory can change between releases, set `--sqlite-path` to an absolute path on persistent local storage. Create the parent directory and make it writable so SQLite can create journal files.
 
-SQLite applies pending schema migrations when the database opens. [Back up the database](#back-up-and-roll-back) before starting a newer image or binary against it. To use an external database, run the matching migration below first, then inject the runtime role's `DATABASE_URL`. With `docker run`, pass the exported variable by name (`-e DATABASE_URL` before the image). The container must be able to reach the database; `127.0.0.1` inside the container is not the Docker host.
+ZipTwig applies pending SQLite migrations when it opens the database, including when a CLI command opens it. [Back up the database](#back-up-and-roll-back) before starting a newer image or binary against it. To use an external database, run the matching migration below first, then inject the runtime role's `DATABASE_URL`. With `docker run`, pass the exported variable by name (`-e DATABASE_URL` before the image). The container must be able to reach the database; its loopback address is separate from the host's.
 
 ### Build the Docker image {#build-from-source}
 
@@ -66,7 +66,7 @@ docker run --rm -e DATABASE_URL "$image" migrate:pg
 
 :::
 
-The migration is transactional and safe to replay. It initializes or upgrades the ZipTwig schema; it does not transfer records from another database. Keep schema privileges with the migration role where possible and give the runtime role only the access it needs. `PG_POOL_SIZE` defaults to 8 per Docker or standalone server process and 2 per hosted instance. Budget against the maximum number of instances, leaving room for migrations and other clients.
+The migration runs in a transaction. You can run it again without resetting data. It initializes or upgrades the ZipTwig schema; it does not transfer records from another database. Keep schema privileges with the migration role where possible and give the runtime role only the access it needs. `PG_POOL_SIZE` defaults to 8 per Docker or standalone server process and 2 per hosted server process. Budget for the maximum number of instances, leaving room for migrations and other clients.
 
 A PostgreSQL major-version upgrade is a separate operation. For the bundled Compose setup, see [Upgrade from PostgreSQL 18](/deploy/containers#upgrade-from-postgresql-18).
 
@@ -128,7 +128,7 @@ Terminate HTTPS at the ingress and keep the origin listener private. Allowlist t
 
 Do not cache tracked redirects at the ingress: a cached response skips ZipTwig's rules, visit limits, and counting. Strip untrusted `CF-Connecting-IP` headers. For Docker or standalone, enable `TRUST_CF_CONNECTING_IP=true` (or `--trust-cf-connecting-ip=true`) only if a trusted ingress overwrites the header and clients cannot bypass the ingress. See [Security](/guide/security) for credentials and proxy trust.
 
-Request `/rest/health` (or `/go/rest/health` with the mount). Expect HTTP `200` and `"status":"pass"`; `503` means the database or its default domain is not ready. The image's built-in health check polls the container's loopback listener. To run the same check manually, use `health`, which uses `PORT` and `BASE_PATH`:
+Request `/rest/health` (or `/go/rest/health` with the mount). Expect HTTP `200` and `"status":"pass"`. A `503` means ZipTwig could not verify the default domain in the database. Health can also pass against a newly initialized SQLite database, so verify that the server opened the intended database. The image's built-in check uses the container's loopback listener. Run `health` to repeat that check with the configured `PORT` and `BASE_PATH`:
 
 ::: code-group
 
@@ -142,11 +142,11 @@ docker exec ziptwig /usr/local/bin/ziptwig health
 
 :::
 
-Keep `PORT` and `BASE_PATH` in the container environment so both the server and the separate health-check process see the same settings. For standalone, give the checker the same `PORT` and `BASE_PATH` as the server. In staging, follow the [getting-started flow](/guide/getting-started) to create a disposable link, check its redirect without following it, and confirm the visit is recorded.
+Keep `PORT` and `BASE_PATH` in the container environment so the server and the separate health-check process see the same settings. For standalone, run the check with the same port and mount as the server. If it only binds to a non-loopback address, request the health URL at that address instead. In staging, follow the [getting-started flow](/guide/getting-started) to create a disposable link, check its redirect without following it, and confirm the visit is recorded.
 
 ## Move existing links
 
-A schema migration is not a data migration. Changing `DATABASE_URL`, `SQLITE_PATH`, a Compose override, or a D1 binding changes where ZipTwig reads and writes; none copies data. Never attach ZipTwig directly to a Shlink database.
+Schema migrations change the tables, not where your data lives. Changing `DATABASE_URL`, the effective SQLite path, a Compose override, or a D1 binding selects different storage without copying anything. Never attach ZipTwig directly to a Shlink database.
 
 For a same-backend move, restore a consistent database backup to separate storage. For a Shlink move, follow [Migrate from Shlink](/guide/migration) to choose which data to copy into the new ZipTwig database. Without the CLI, you can recreate links through the [HTTP API](/api/) with explicit slugs, domains, tags, and rules; link creation does not import historical visits or counters. Check author scopes, URL paths, and visit limits before switching traffic.
 

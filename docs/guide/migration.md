@@ -29,15 +29,15 @@ docker exec -it ziptwig /usr/local/bin/ziptwig short-url:import shlink
 
 ::::
 
-Choose whether to import each link’s visits and orphan visits. Enter the source HTTPS base URL, including any mount path but **without** `/rest/v3`, then a Shlink API key that can see all the data you intend to copy. If the public hostname already points to ZipTwig, use a private HTTPS address for the Shlink instance. The source must be reachable from the importer; `localhost` inside Docker refers to the ZipTwig container, not the host or another container. Plain HTTP is accepted only on loopback. Protect the terminal and logs: prompts and output can contain credentials and destination URLs.
+Choose whether to import each link’s visits and orphan visits. Enter the source HTTPS base URL, including any mount path but **without** `/rest/v3`, then a Shlink API key that can see the data you intend to copy. A `NO_ORPHAN_VISITS` key cannot copy orphan history, even if you answer yes to that prompt. Use the final source URL; the importer does not follow HTTP redirects. If the public hostname already points to ZipTwig, use a private HTTPS address for Shlink. Plain HTTP is allowed for `localhost`, `127.0.0.1` and `[::1]` only. In Docker, those addresses point back to the ZipTwig container. Protect the terminal and logs: prompts and output can contain credentials and destination URLs.
 
-The importer copies visible links with their codes, domains, tags, titles, validity dates, visit limits, crawlability, query forwarding and redirect rules. Import visits to preserve progress toward visit limits. For a conflicting code, the CLI offers to generate a new one or skip the link. A new code changes the public URL.
+The importer copies visible links with their codes, domains, tags, titles, creation and validity dates, visit limits, crawlability, query forwarding and redirect rules. Import linked visits to preserve progress toward visit limits. Visit history comes from the source reports; it does not include stored IP addresses for later geolocation. For a conflicting code, the CLI offers to generate a new one or skip the link. A new code changes the public URL.
 
-Rerunning adds new links, refreshes rules and resumes visit history. It does not replace existing link metadata or propagate deletions. If visit counts change during the copy, pause traffic and retry. Review every skipped link before switching DNS.
+Rerunning can add new links, replace redirect rules on previously imported links and resume visit history from the import's last saved timestamp. It does not update other link fields, backfill visits older than that checkpoint or propagate deletions. If visit counts change during the copy, pause traffic and retry. Review every skipped link before switching DNS.
 
 ## Include redirects, keys or ownership
 
-Use ZipTwig’s `--extended` option for extra questions after the usual prompts. Each yes/no choice defaults to **no**. Redirects alone need no database access. For a full transfer, use an active administrator API key from the same Shlink installation and provide a fresh, consistent database snapshot or read-only connection.
+Use `--extended` for extra questions after the usual prompts. Each extra choice defaults to **no**. Domain redirects come from the HTTP API and need no database access. For keys or ownership, use an active administrator API key from the same Shlink installation and provide a fresh, consistent database snapshot or read-only connection.
 
 If you’re importing keys in Docker, mount the source snapshot or protected connection file read-only when creating the container. For example, add `--mount "type=bind,source=$SHLINK_BACKUP_DIR,target=/backups,readonly"` to `docker run`, with `SHLINK_BACKUP_DIR` set to the absolute path of a private directory on the Docker host. Ensure the container user can read the files. If using a source database connection, ensure the database is reachable from the container.
 
@@ -62,25 +62,25 @@ Use TLS for remote database connections. Match `TIMEZONE` to Shlink’s setting 
 
 ### Domain-level redirects
 
-The importer reads [domains](/api/domains) over HTTP, including domains with no short links. It fills unset destinations for the site root, invalid short links and other missing pages. It maps the source default domain to the destination default and keeps existing redirects on conflict, with a warning.
+The importer reads [domains](/api/domains) through the Shlink API. It can copy overrides even for a domain with no short links. It fills unset destinations for the site root, invalid short links and other missing pages. It maps the source default domain to the destination default and keeps existing redirects on conflict, with a warning.
 
 Global defaults are not domain overrides. Review the reported values and set `DEFAULT_BASE_URL_REDIRECT`, `DEFAULT_INVALID_SHORT_URL_REDIRECT` and `DEFAULT_REGULAR_404_REDIRECT` separately if needed. DNS, TLS and server configuration are not copied.
 
 ### API keys and permissions
 
-Only use a trusted source. **Active source administrators also become destination administrators.** The importer transfers stored SHA-256 digests, not plaintext secrets. Existing clients can keep their keys. Names, expiry and disabled status are preserved. A missing name or a name equal to an API key is replaced with `shlink-key-<id>` to avoid exposing a secret through the CLI.
+Only use a trusted source. **Active source administrators also become destination administrators.** Key transfer imports all stored source keys, not a selection. The importer copies stored SHA-256 digests, not plaintext secrets. Existing clients can keep their keys. Names, expiry and disabled status are preserved. A missing name or a name equal to an API key is replaced with `shlink-key-<id>` to avoid exposing a secret through the CLI.
 
 | Source role | Access after migration |
 | --- | --- |
 | `AUTHORED_SHORT_URLS` | Only links owned by the key. Choose ownership transfer to include its existing links. |
-| `DOMAIN_SPECIFIC` | Only the assigned custom domain. The numeric domain ID is resolved on the source. |
+| `DOMAIN_SPECIFIC` | Only the assigned custom domain. The importer looks up the numeric domain ID on the source. It rejects a scoped domain if it maps to the destination's default domain. |
 | `NO_ORPHAN_VISITS` | No orphan visit data, even when other visits are visible. |
 
-Restrictions combine. The importer refuses unsupported roles and conflicts with environment credentials. A stored credential is reusable only when its name, digest, status, expiry and permissions match exactly. A rerun does not synchronize revocations or overwrite local changes. If source permissions change, reconcile them before cutover.
+Restrictions combine. The importer refuses unsupported roles and conflicts with environment credentials. A rerun reuses a stored key only if its name, digest, status, expiry and permissions match exactly. It does not synchronize revocations or overwrite local changes. If source permissions change, reconcile them before cutover.
 
 ### Link ownership
 
-This question appears only when importing keys. Choose **yes** to associate imported links with their original managed keys. The importer checks the original code, domain and destination, including when a new local code was generated. It won’t take a link from another owner. A skipped link, changed destination or stale snapshot can prevent the transfer.
+This question appears only when importing keys. Choose **yes** to associate imported links with their original managed keys. Owned links in the snapshot must match the HTTP catalog. The destination link must have been imported from Shlink with the same original code, domain and destination URL, even if it received a new local code. A skipped link, changed destination, stale snapshot or different destination owner can abort the entire key and ownership transfer.
 
 Keys and ownership are committed together. Earlier link, visit and domain writes are separate: they can remain after a failure. Resolve the conflict and retry, or restore the destination backup before starting again.
 
@@ -100,6 +100,6 @@ docker exec ziptwig /usr/local/bin/ziptwig api-key:list
 
 ::::
 
-With existing client credentials, check that an owner can read an owned link but not someone else’s, a domain key cannot read a different domain, and disabled or expired keys return `401`. Compare visit totals, test all three fallback URLs, and check a link with a redirect rule. If you imported multi-segment codes, test their original public paths, including any mount prefix. See [Shlink compatibility](/guide/compatibility) for differences that can affect clients.
+With existing client credentials, check that an owner can read an owned link but not someone else’s, a domain key cannot read a different domain, and disabled or expired keys return `401`. For custom-domain links, include `?domain=go.example.org` with the actual domain on individual API requests. Compare visit totals, test all three fallback URLs, and check a link with a redirect rule. If you imported multi-segment codes, test their original public paths, including any mount prefix. See [Shlink compatibility](/guide/compatibility) for differences that can affect clients.
 
 Keep the original database and routing available for rollback. Remove the source connection secret and protect or discard the temporary snapshot after verification. If you mounted either in Docker, recreate the container without that mount, keeping the destination database and settings.

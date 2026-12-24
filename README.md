@@ -5,7 +5,7 @@
 <h1 align="center">ZipTwig</h1>
 
 <p align="center">
-  Self-host short links on your own domain. Manage them from the command line or through the Shlink HTTP API.
+  Run a URL shortener on your own domain. Manage links from the command line or through ZipTwig’s HTTP API.
 </p>
 
 <p align="center">
@@ -15,19 +15,19 @@
 <p align="center">
   <a href="https://ziptwig.github.io/">Website and docs</a> ·
   <a href="docs/guide/getting-started.md">Getting started</a> ·
-  <a href="https://github.com/ziptwig/ziptwig/releases">Downloads and changelog</a> ·
+  <a href="https://github.com/ziptwig/ziptwig/releases">GitHub Releases</a> ·
   <a href="docs/api/index.md">REST API</a> ·
   <a href="docs/cli/index.md">CLI</a> ·
   <a href="docs/guide/migration.md">Migrate from Shlink</a>
 </p>
 
-Give a campaign a short address like `go.example.org/summer`. You can change its destination without reprinting a QR code, send visitors to different pages by country or device, and track visits. You choose which visit data to keep.
+Give a campaign a short address like `go.example.org/summer`. You can [change the destination](https://ziptwig.github.io/guide/links#edit-a-disposable-link) without reprinting a QR code that contains the short address. Redirect rules can send visitors to different pages by country or device when that information is available. You can choose which visit details to record or turn off tracking.
 
 The server and CLI ship in one executable. Start with SQLite on a single host, use a shared database across native instances (PostgreSQL, [SQL Server](docs/deploy/index.md#sql-server-migrations), [MySQL or MariaDB](docs/deploy/index.md#mysql-and-mariadb-migrations)), or run on Cloudflare Workers with D1. No separate dashboard is required.
 
 ## Install ZipTwig
 
-Start with **Docker**. You can build the image from this checkout without installing Bun. If you prefer to run ZipTwig without a container, use the **standalone executable** instead.
+Start with **Docker**. You can build the image from this checkout without installing Bun. If you prefer to run ZipTwig without a container, use the **standalone executable** once a release is available.
 
 For this local example, open Bash or Zsh and generate an administrator key. Save it somewhere private and reuse it when you restart the server.
 
@@ -47,13 +47,13 @@ docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
   ziptwig:local
 ```
 
-The named volume keeps your links when you replace the container. If you have access to a [published image](https://github.com/ziptwig/ziptwig/pkgs/container/ziptwig), skip the build and replace `ziptwig:local` with the versioned image reference. See [Docker Compose, PostgreSQL and Podman](docs/deploy/containers.md) for other setups.
+The named volume keeps your links when you replace the container. If you have access to a published image, skip the build and replace `ziptwig:local` with the versioned image reference. See [Docker Compose, PostgreSQL and Podman](docs/deploy/containers.md) for other setups.
 
 ### Standalone executable
 
-Download the archive for your platform and `SHA256SUMS` from [GitHub Releases](https://github.com/ziptwig/ziptwig/releases). The `latest` links won’t work until the first release is published. Until then, use [Docker](#docker).
+Until the first release, use [Docker](#docker). After that, download the archive for your platform and `SHA256SUMS` from the same [GitHub release](https://github.com/ziptwig/ziptwig/releases). For private downloads, use the [authenticated instructions](docs/guide/getting-started.md#standalone-binary).
 
-For Linux AMD64 with glibc, run these commands in an empty directory:
+For a public release on Linux AMD64 with glibc, run these commands in an empty directory:
 
 ```sh
 base=https://github.com/ziptwig/ziptwig/releases/latest/download
@@ -61,7 +61,7 @@ archive=ziptwig-linux-amd64.tar.gz
 curl -fLO "$base/$archive" && curl -fLO "$base/SHA256SUMS"
 ```
 
-See [Getting started](docs/guide/getting-started.md#standalone-binary) for other platforms and private downloads. [Verify the checksum](docs/guide/getting-started.md#standalone-binary) before extracting the archive and starting the server:
+For other platforms, choose the [matching archive](docs/guide/getting-started.md#standalone-binary). [Verify the checksum](docs/guide/getting-started.md#standalone-binary) before extracting the archive and starting the server:
 
 ```sh
 tar -xzf "$archive"
@@ -77,8 +77,8 @@ In the same shell, check that `/rest/health` reports `"status":"pass"`. Then use
 
 ```sh
 curl "$DEFAULT_ORIGIN/rest/health"
-curl "$DEFAULT_ORIGIN/rest/v3/short-urls" \
-  -H "X-Api-Key: $API_KEY" \
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- "$DEFAULT_ORIGIN/rest/v3/short-urls" \
   --json '{"longUrl":"https://example.org/article","customSlug":"article"}'
 curl -i "$DEFAULT_ORIGIN/article"
 ```
@@ -101,13 +101,13 @@ Use `list` to discover commands and `help short-url:create` to inspect options. 
 
 ### Use ZipTwig with an AI agent
 
-From the project where you use your agent, install the [ZipTwig skills](skills/) with [Skills CLI](https://github.com/vercel-labs/skills):
+You need a checkout of the private repository. From the project where you use your agent, install the [ZipTwig skills](skills/) with the [Skills CLI](https://github.com/vercel-labs/skills). Replace `/path/to/ziptwig` with the checkout’s absolute path:
 
 ```sh
-bunx skills add ziptwig/ziptwig
+bunx skills add /path/to/ziptwig
 ```
 
-Choose a skill based on the access you want to grant:
+Choose a skill for the task:
 
 | Skill | Use it for |
 | --- | --- |
@@ -122,20 +122,20 @@ To install one skill for one agent, append `--skill ziptwig-api --agent codex` o
 
 ### Connect a Shlink client
 
-ZipTwig targets [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1). The comparison suite exercises all 26 operations in the [pinned OpenAPI document](contract/open-api-spec.json). Read the [compatibility notes](docs/guide/compatibility.md) before switching clients. Input validation, defaults and some edge cases differ.
+ZipTwig targets the HTTP API of [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1). The comparison suite covers examples for all 26 operations in that version’s API. Input validation, defaults and some edge cases differ. Check the [compatibility notes](docs/guide/compatibility.md) and test your client before switching.
 
 To move an existing installation, [import from Shlink](docs/guide/migration.md) into a separate ZipTwig database. Never point ZipTwig at Shlink's live tables.
 
 ## Documentation
 
-- [Links and rules](docs/guide/links.md) — use a custom domain, organize links with tags and route a campaign.
-- [Analytics](docs/guide/analytics.md) — filter visits, limit data collection and subscribe to live updates.
-- [Deployment](docs/deploy/index.md) — choose storage, configure HTTPS and plan backups.
-- [Configuration](docs/deploy/configuration.md) and [security](docs/guide/security.md) — set environment variables, scope keys and restrict proxy trust.
-- [Troubleshooting](docs/guide/troubleshooting.md) — diagnose startup, redirects and missing visits.
+- [Links and rules](docs/guide/links.md): use a custom domain, organize links with tags and route a campaign.
+- [Analytics](docs/guide/analytics.md): filter visits, limit data collection and subscribe to live updates.
+- [Deployment](docs/deploy/index.md): choose storage, configure HTTPS and plan backups.
+- [Configuration](docs/deploy/configuration.md) and [security](docs/guide/security.md): set environment variables, scope keys and restrict proxy trust.
+- [Troubleshooting](docs/guide/troubleshooting.md): diagnose startup failures, unexpected redirects and missing visits.
 
 ## Contributing
 
 See [Contributing](CONTRIBUTING.md) for development setup, the searchable documentation site, compatibility tests and [automatic releases](CONTRIBUTING.md#automatic-releases). Follow the [Code of Conduct](CODE_OF_CONDUCT.md) and [report vulnerabilities privately](SECURITY.md).
 
-ZipTwig is released under the [MIT license](LICENSE). The [upstream API document, command catalog and other bundled assets](docs/licenses.md) retain their own licenses.
+The [MIT license](LICENSE) covers ZipTwig. The [upstream API document, command catalog and other bundled assets](docs/licenses.md) retain their own licenses.

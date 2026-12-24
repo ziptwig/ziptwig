@@ -4,11 +4,11 @@ description: Operate ZipTwig with Docker Compose or Podman and keep its database
 
 # Containers
 
-The [Docker quick start](/guide/getting-started#docker) sets `image` to a local build or a published Linux image. For repeatable deployments, pin the image digest rather than relying on the moving `latest` tag.
+The [Docker quick start](/guide/getting-started#docker) shows how to set `image` and build from a checkout. The source repository is private. If you have access to a published Linux image, set `image` to its full reference and pin a version or digest.
 
 ## Run CLI commands
 
-Use the running container to inherit its database and settings. Add `-it` for interactive commands.
+Use the running container to inherit its environment and mounts. If the server was started with runtime flags, repeat any flags the command needs before the command name. Add `-it` after `docker exec` for interactive commands.
 
 ```sh
 docker exec ziptwig /usr/local/bin/ziptwig list
@@ -26,9 +26,16 @@ Use the same database settings for [other deployments](/cli/#choose-the-database
 
 ## Docker Compose
 
-Use Compose v2.24.4 or newer with the project’s Compose files. Export `API_KEY` from your secret manager and set `DEFAULT_ORIGIN` to your public HTTPS origin without a path. Put optional settings such as `BASE_PATH` in `.env.runtime`. Keep deployment credentials out of that file. Both configurations bind to `127.0.0.1:8787`. Set up [HTTPS ingress](/deploy/#configure-ingress-and-check-readiness) for public links.
+Use Compose v2.24.4 or newer and run these commands from a checkout with the supplied Compose files. Export `API_KEY` from your secret manager. Set `DEFAULT_ORIGIN` to your public HTTPS origin without a path; it defaults to `http://127.0.0.1:8787`. Put optional settings such as `BASE_PATH` in `.env.runtime`. Both configurations publish the app on `127.0.0.1:8787`; set up [HTTPS ingress](/deploy/#configure-ingress-and-check-readiness) for public links.
 
-To use the published image, set `export ZIPTWIG_IMAGE="$image"` with the versioned reference from the quick start. Choose one configuration. For a local build from the project root, leave `ZIPTWIG_IMAGE` unset and replace `--no-build` with `--build`.
+Build the image first, then choose one storage configuration below. The base file and the PostgreSQL override both use the same `ZIPTWIG_IMAGE`:
+
+```sh
+export ZIPTWIG_IMAGE=ziptwig:local
+docker build -t "$ZIPTWIG_IMAGE" .
+```
+
+If you have access to an already published image, set `ZIPTWIG_IMAGE` to its pinned reference and pull it before running `up --no-build`.
 
 **SQLite** starts one application instance with a named volume, `sqlite_data`, mounted at `/var/lib/ziptwig`:
 
@@ -44,7 +51,7 @@ docker compose -f compose.yaml -f compose.postgres.yaml up --no-build -d --wait
 
 The override removes the SQLite mount. It provides the password to PostgreSQL, the app, and the one-shot `migrate` service through a Compose secret file. Migration waits for PostgreSQL, and the app waits for successful migration. PostgreSQL uses the `postgres_data` named volume and does not publish a host port. Changing the environment secret alone does not rotate the password of a database already initialized on that volume.
 
-The base Compose file explicitly clears `DATABASE_URL`; setting it in `.env.runtime` does not select external PostgreSQL. The supplied override selects its own `postgres` service. To use external PostgreSQL with containers, configure a `DATABASE_URL` for the HTTP image in your own container configuration and [run the migration](/deploy/#postgresql-migrations) from a trusted host first.
+The base Compose file explicitly clears `DATABASE_URL`; setting it in `.env.runtime` does not select an external database. The supplied PostgreSQL override selects its own `postgres` service. To use external PostgreSQL with containers, configure a `DATABASE_URL` for the HTTP image in your own container configuration and [run the migration](/deploy/#postgresql-migrations) from a trusted host first.
 
 For [SQL Server](/deploy/#sql-server-migrations) or [MySQL or MariaDB](/deploy/#mysql-and-mariadb-migrations), use your own container configuration rather than either supplied Compose setup. Inject `DATABASE_URL` as a secret in the container environment and apply the matching schema migration before starting the app.
 
@@ -54,7 +61,7 @@ Changing the image tag is not a [PostgreSQL major upgrade](https://www.postgresq
 
 These steps assume the supplied single-database stack. Keep the old checkout, project name, image and credentials for rollback. Use the same `API_KEY`, `POSTGRES_PASSWORD` and `DEFAULT_ORIGIN` throughout. Copy `.env.runtime` if present and reproduce any other runtime settings in the new checkout, including `BASE_PATH`. Run each step separately and stop on any error.
 
-Before downtime, prepare the new image in the **new checkout**. Pull the versioned release with `docker pull "$image"` or build locally with `docker build -t ziptwig:pg19 .` using an unused tag. Keep the old image intact. Set `BACKUP_DIR` to an absolute path on encrypted storage outside both checkouts.
+Before downtime, run `docker build -t ziptwig:pg19 .` in the **new checkout**, using an unused tag. If you have access to a newer published image, set `image` to its pinned reference and use `docker pull "$image"` instead. Keep the old image intact. Set `BACKUP_DIR` to an absolute path on encrypted storage outside both checkouts.
 
 1. Pause traffic and stop all other writers. Record an existing link’s destination and visit count through the management API. In the **old checkout**, with the original project name, stop the app and dump the running PostgreSQL 18 database.
 
@@ -84,20 +91,26 @@ To roll back **before reopening traffic**, stop the new stack with `docker compo
 
 ## Podman
 
-Use Podman on Linux or a running Podman machine. The Docker image format preserves the image's health check. This example starts a single SQLite instance:
+Use Podman on Linux or a running Podman machine. From the project root, build in Docker image format to preserve the health check:
 
 ```sh
-podman pull "$image"
+image=localhost/ziptwig:local
+podman build --format docker -t "$image" .
+```
+
+If you have access to a published image, set `image` to its pinned reference and run `podman pull "$image"` instead. Export `API_KEY` and `DEFAULT_ORIGIN` as for [Docker](/deploy/#run-the-standalone-server), then start one SQLite instance:
+
+```sh
 podman run -d --name ziptwig -p 127.0.0.1:8787:8080 \
   -e API_KEY -e DEFAULT_ORIGIN -v ziptwig-data:/var/lib/ziptwig "$image"
 podman healthcheck run ziptwig
 ```
 
-Run the health check after the server starts. Supply any additional runtime settings explicitly when creating the container; this command does not read `.env.runtime`. Keep the `ziptwig-data` volume when replacing the container. To build locally instead, run `podman build --format docker -t localhost/ziptwig:local .` from the project root and use `localhost/ziptwig:local`.
+Run the health check after the server starts. Supply any additional runtime settings when creating the container; `podman run` does not read `.env.runtime` unless you pass it with `--env-file`. Keep the `ziptwig-data` volume when replacing the container.
 
 ## Health, logs, and volumes
 
-The HTTP image runs as `65532:65532` and contains the compiled server, not a shell or the Bun CLI. Its health check runs `ziptwig health` against port `8080` inside the container and honors `BASE_PATH`. Give that container UID write access when replacing the SQLite named volume with a bind mount, accounting for user-namespace mapping on rootless engines.
+The HTTP image runs as `65532:65532` and contains the compiled server and CLI, but no shell or Bun CLI. Its health check runs `ziptwig health` against container loopback. It reads `PORT` and `BASE_PATH` from the environment, with `PORT=8080` set in the image. Give the container user write access when replacing the SQLite named volume with a bind mount, accounting for user-namespace mapping on rootless engines.
 
 Use `docker compose ps -a` and `docker compose logs app` to inspect startup. For the PostgreSQL stack, use the same two `-f` options and inspect the `postgres` and `migrate` logs if the app has not started. A migration container that exits successfully is expected. Review logs privately and redact credentials and visitor data before sharing them.
 
@@ -118,7 +131,7 @@ Keep the same Compose project name and `-f` options when stopping, upgrading, or
 
 Keep SQLite archives and PostgreSQL dumps encrypted and off the container host.
 
-Set `ZIPTWIG_IMAGE` to the full versioned reference from [ZipTwig Releases](https://github.com/ziptwig/ziptwig/releases). Prefer a digest for repeatable deployments. Pull the image before using `up --no-build`:
+For a local update, build with a new image tag and set `ZIPTWIG_IMAGE` to that tag. If you have access to a published update, set `ZIPTWIG_IMAGE` to its full pinned reference and run the relevant `pull app` command below. For either update, run the corresponding `up --no-build` command:
 
 ```sh
 # SQLite
@@ -130,4 +143,4 @@ docker compose -f compose.yaml -f compose.postgres.yaml pull app
 docker compose -f compose.yaml -f compose.postgres.yaml up --no-build -d --wait
 ```
 
-Test health, a disposable redirect, and visit persistence before routing traffic. Keep the previous image reference. If its schema is compatible, select it with `ZIPTWIG_IMAGE` and use the same pull and `up --no-build` steps; for Podman, recreate the container with the previous image and the same volume. If the schema is incompatible, follow the [database recovery procedure](/deploy/#back-up-and-roll-back) instead of starting the old image on the upgraded data.
+Check health, a disposable redirect, and visit persistence before routing traffic. Keep the previous image. If the schema is compatible, set `ZIPTWIG_IMAGE` to the old reference and run the matching `up --no-build` command, or recreate the Podman container with the old image and the same volume. Pull the old image first if it was published and is no longer available locally. If the schema is incompatible, follow [database recovery](/deploy/#back-up-and-roll-back) instead of starting the old image on the upgraded data.

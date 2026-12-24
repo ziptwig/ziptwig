@@ -10,35 +10,35 @@ These examples use the local `article` link tagged `docs` and the environment fr
 
 ```sh
 api="$DEFAULT_ORIGIN/rest/v3"
-curl "$api/visits" -H "X-Api-Key: $API_KEY"
+printf 'X-Api-Key: %s\n' "$API_KEY" | curl -H @- "$api/visits"
 ```
 
-The response gives `visits.nonOrphanVisits` and `visits.orphanVisits`, each with `total`, `nonBots` and `bots`. Orphan visits are requests not attributed to a link, such as a request to the site root or an invalid short URL.
+The response gives `visits.nonOrphanVisits` and `visits.orphanVisits`, each with `total`, `nonBots` and `bots`. Orphan visits are requests not attributed to a link, such as a request to the site root or an invalid short URL. Author and domain restrictions limit linked totals to visible links. Only the `noOrphanVisits` restriction hides orphan traffic. To count visits within a date range, use a detail report's filtered `totalItems`, not `/visits`.
 
-To see the latest 20 visits to `article`:
+To see the 20 most recently recorded visits to `article`:
 
 ```sh
-curl "$api/short-urls/article/visits?itemsPerPage=20" \
-  -H "X-Api-Key: $API_KEY"
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- "$api/short-urls/article/visits?itemsPerPage=20"
 ```
 
-Detail reports return newest records first in `visits.data` and page information in `visits.pagination`. Use `pagesCount` to decide whether to fetch another page and `totalItems` for the count after filtering. Set `itemsPerPage` explicitly so a large report does not return all rows in one request. Each row has `date`, `visitedUrl`, `redirectUrl`, `referer`, `userAgent`, `visitLocation`, and `potentialBot`. Orphan rows also have `type`.
+Detail reports return `visits.data` in reverse order of recording or import, not sorted by the visit's `date`. Pagination is in `visits.pagination`; `totalItems` counts visits after filtering. Set a positive `itemsPerPage` so the API does not return all matches, and request successive `page` values from `1` through `pagesCount`. A page beyond that range can return `500` instead of an empty page. Each row has `date`, `visitedUrl`, `redirectUrl`, `referer`, `userAgent`, `visitLocation`, and `potentialBot`. Orphan rows also have `type`.
 
 To see visits to links tagged `docs` across domains, excluding potential bots:
 
 ```sh
-curl "$api/tags/docs/visits?excludeBots=true&itemsPerPage=20" \
-  -H "X-Api-Key: $API_KEY"
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- "$api/tags/docs/visits?excludeBots=true&itemsPerPage=20"
 ```
 
-Use `excludeBots=true` to filter out potential bots. Omit the parameter to include them; `excludeBots=false` also filters them out because the API checks for the parameter's presence. Bot detection is approximate. Add `startDate` or `endDate` to set inclusive bounds; use URL-encoded ISO 8601 timestamps with an explicit offset.
+Use `excludeBots=true` to filter out potential bots. To include them, leave the parameter out: even `excludeBots=false` excludes them. Bot detection is approximate. Use `startDate` and `endDate` for inclusive bounds. URL-encode ISO 8601 timestamps that include an offset, including the `+` in a positive offset.
 
 | To inspect | `GET` path (after `/rest/v3`) | Notes |
 | --- | --- | --- |
 | Tag totals | `/tags/stats` | `tags.data` contains `tag`, `shortUrlsCount`, and `visitsSummary`. |
 | Traffic linked to any short URL | `/visits/non-orphan` | Combine with `domain=DEFAULT` for the default domain only. |
 | One domain | `/domains/DEFAULT/visits` | Use the custom hostname in place of `DEFAULT` where applicable. |
-| Requests not attributed to a link | `/visits/orphan` | Filter with `type=base_url`, `type=regular_404`, or `type=invalid_short_url`. |
+| Requests not attributed to a link | `/visits/orphan` | Filter with `type=base_url`, `type=regular_404`, or `type=invalid_short_url`. A `domain` filter matches text in the visited URL, not a short link's domain. |
 
 See the [API reference](/api/) for paths and more query options.
 
@@ -60,9 +60,9 @@ umask 077
 
 ::::
 
-Use `--start-date` and `--end-date` to limit the export. For large HTTP reports, read the filtered pages instead of fetching all visits in one request.
+Use `--start-date` and `--end-date` to limit the export. CLI exports include potential bots. Use a filtered HTTP report if you need to exclude them.
 
-For retention, the [visit API](/api/visits) can delete all visits of a specific link or all orphan visits. These are whole-report deletions, not date-range deletions. The CLI equivalents are [`short-url:visits-delete`](/cli/short-url#command-short-url-visits-delete) and [`visit:orphan-delete`](/cli/visit#command-visit-orphan-delete). Review the target and backup before deleting. Protect exported records as you would the original data.
+The [visit API](/api/visits) can delete all visits of a specific link or all orphan visits. Report filters do not narrow either deletion. Deleting a link's visits leaves the link in place and resets its recorded count, which can make a link that reached `maxVisits` available again. The CLI equivalents are [`short-url:visits-delete`](/cli/short-url#command-short-url-visits-delete) and [`visit:orphan-delete`](/cli/visit#command-visit-orphan-delete). Review the target and backup before deleting. Protect exported records as you would the original data.
 
 ## Control what you collect
 
@@ -78,15 +78,15 @@ curl -D - -o /dev/null "$DEFAULT_ORIGIN/article/track"
 | --- | --- |
 | `DISABLE_TRACKING=true` | Stops all visit recording. |
 | `TRACK_ORPHAN_VISITS=false` | Stops recording requests not attributed to a link. |
-| `DISABLE_TRACK_PARAM=no_track` | Lets visitors opt out by including `?no_track=1` on the short URL. |
+| `DISABLE_TRACK_PARAM=no_track` | Lets visitors opt out by including the parameter, for example `?no_track=1`. Its value does not matter. |
 | `DISABLE_TRACKING_FROM` | Skips tracking for a comma-separated list of addresses, CIDRs, or IPv4 wildcards, for example `192.0.2.7,198.51.*.4,2001:db8::/64`. Matching visitors can still follow links. |
-| `DISABLE_REFERRER_TRACKING=true`, `DISABLE_UA_TRACKING=true`, `DISABLE_IP_TRACKING=true` | Suppress individual fields without directly stopping the count. The first two store empty strings; the last makes `visitLocation` null. Bot classification can still use the user agent. |
+| `DISABLE_REFERRER_TRACKING=true`, `DISABLE_UA_TRACKING=true`, `DISABLE_IP_TRACKING=true` | Keep counting visits. The first two store empty strings; the last stores neither an address nor a location. ZipTwig can still classify bots from the user agent and use the incoming address for redirect rules and tracking exclusions. |
 
-Skipped requests do not create visit notifications or consume a visit from `maxVisits`. These settings do not erase existing records. Treat both URLs and their query strings as sensitive even if you suppress location, referrers, and user agents. Restrict report access, set a retention policy, and review proxy and hub logs separately.
+Skipped requests do not create visit notifications or count toward `maxVisits`. These settings do not erase existing records. Treat both URLs and their query strings as sensitive even if you suppress location, referrers, and user agents. Restrict report access, set a retention policy, and review proxy and hub logs separately.
 
 ### Refresh location data or send a Matomo report
 
-[`visit:download-db`](/cli/visit#command-visit-download-db) refreshes the local GeoLite2 City file. For downloads, provide a MaxMind license key through the private environment or configure a [trusted mirror](/deploy/configuration#maintenance-commands). Configure the server to use the same path as the CLI. For the Docker example, set `GEOLITE_DB_PATH=/var/lib/ziptwig/GeoLite2-City.mmdb` when creating the container so the file is in the persistent volume. For standalone, run from the server’s working directory and use the path shown or substitute the server’s configured path.
+[`visit:download-db`](/cli/visit#command-visit-download-db) downloads a missing GeoLite2 City file or refreshes one at least 30 days old. For downloads, provide a MaxMind license key through the private environment or configure a [trusted mirror](/deploy/configuration#maintenance-commands). Configure the server to use the same path as the CLI. For the Docker example, set `GEOLITE_DB_PATH=/var/lib/ziptwig/GeoLite2-City.mmdb` when creating the container so the file is in the persistent volume. For standalone, run from the server’s working directory and use the path shown or substitute the server’s configured path.
 
 ::: code-group
 
@@ -104,7 +104,7 @@ docker exec ziptwig /usr/local/bin/ziptwig visit:locate
 
 The server picks up replacements without a restart, but existing visit records do not change automatically. [`visit:locate`](/cli/visit#command-visit-locate) uses addresses already stored in the database; it cannot recover addresses that were never saved. Treat its output as sensitive because it can print those addresses. Use `--retry` to revisit empty locations and `--retry --all` to recalculate existing locations after confirmation. For confirmation prompts in Docker, use `docker exec -it`. Recalculation can reduce precision if the stored address is anonymized. These commands do not update Cloudflare’s location metadata.
 
-[`integration:matomo:send-visits`](/cli/integration#command-integration-matomo-send-visits) sends stored visits from a selected date range. Before running it, set `MATOMO_BASE_URL` to the HTTPS endpoint, `MATOMO_SITE_ID` to your target site and `MATOMO_API_TOKEN` through the private environment. Supply them to the container when creating it or export them before running the standalone CLI. Replace the example dates with the range you want to send and review the prompt before confirming.
+[`integration:matomo:send-visits`](/cli/integration#command-integration-matomo-send-visits) sends both linked and orphan visits within an inclusive date range. It has no per-link filter. Before running it, set `MATOMO_BASE_URL` to the HTTPS endpoint, `MATOMO_SITE_ID` to your target site and `MATOMO_API_TOKEN` through the private environment. Supply them to the container when creating it or export them before running the standalone CLI. Replace the example dates with the range you want to send and review the prompt before confirming.
 
 ::: code-group
 
@@ -120,7 +120,7 @@ docker exec -it ziptwig /usr/local/bin/ziptwig --matomo-enabled=true integration
 
 ::::
 
-To send new visits, opt in separately with [both Matomo switches](/deploy/configuration#maintenance-commands). Avoid overlapping date ranges and visits already forwarded live: the command does not check whether a visit has already been sent.
+Check receipt in Matomo: ZipTwig counts a completed request as sent even if Matomo returns an error status. Avoid overlapping date ranges and visits already forwarded live; the command does not check whether a visit has already been sent. To forward new visits, opt in separately with [both Matomo switches](/deploy/configuration#maintenance-commands).
 
 ## Publish to Redis or RabbitMQ
 
@@ -136,13 +136,13 @@ Restrict broker access. Events can include destinations, visited URLs, referrers
 
 ## Subscribe to live updates with Mercure
 
-Set the [Mercure public hub URL](/deploy/configuration#visit-data-and-notifications) to its HTTPS base **without** `/.well-known/mercure`. Set a separate strong `MERCURE_JWT_SECRET` shared with that hub, and match the configured version (`legacy` or `stable`) to the hub. An optional internal hub URL changes where ZipTwig publishes, not where clients subscribe.
+Set the [Mercure public hub URL](/deploy/configuration#visit-data-and-notifications) to its HTTPS base **without** `/.well-known/mercure`. Set a separate `MERCURE_JWT_SECRET` of at least 32 characters and configure the hub to trust it. Match `MERCURE_VERSION` (`legacy` or `stable`) and `MERCURE_JWT_ISSUER` (default `Shlink`) to the hub. An optional internal hub URL changes where ZipTwig publishes, not where clients subscribe.
 
 Use an unrestricted key on a trusted instance. `GET /rest/v3/mercure-info` returns `mercureHubUrl`, `token`, `version` and `jwtExpiration`. Send the token to the hub in an `Authorization` header, never in the URL. Refresh it before `jwtExpiration`.
 
 ::: details Subscribe from a terminal with Bun
 
-This Bun example opens a private event stream for `article` without printing the token or passing it on the command line. Set `DEFAULT_ORIGIN` and `API_KEY` for the deployment first. Include any mount path before `/rest`.
+This Bun example opens a private event stream for the `article` short code without printing the token or passing it on the command line. Set `DEFAULT_ORIGIN` and `API_KEY` for the deployment first. If you mounted ZipTwig under a prefix, add it before `/rest/v3/mercure-info` in the script.
 
 ```sh
 bun --no-env-file -e '

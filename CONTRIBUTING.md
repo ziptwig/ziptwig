@@ -4,7 +4,7 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md
 
 ## Set up a checkout
 
-Use Git, Bash, [Bun 1.5.0](https://bun.com/) and the committed lockfile. Clone your fork instead if you plan to submit changes. Run subsequent commands from the repository root.
+You need read access to the private repository. Use Git, Bash, [Bun 1.5.0](https://bun.com/) and the committed lockfile. Run subsequent commands from the repository root.
 
 ```sh
 git clone https://github.com/ziptwig/ziptwig.git
@@ -26,7 +26,7 @@ For hot reload, run `bun run dev` with the same environment. To run migrations f
 
 Run `bun run docs:dev` for the searchable VitePress site. Use `bun run docs:build` to check links and `bun run docs:preview` to review the static build. Serve `docs/.vitepress/dist/` at the site root. The build does not publish it.
 
-The [documentation workflow](.github/workflows/pages.yml) publishes the generated site to [GitHub Pages](https://ziptwig.github.io/) when a push to `main` changes a site input. If you add a build input outside `docs/`, include it in the workflow’s path filters.
+The [documentation workflow](https://github.com/ziptwig/ziptwig/actions/workflows/pages.yml) publishes the generated site to [GitHub Pages](https://ziptwig.github.io/) when a push to `main` changes a site input. If you add a build input outside `docs/`, include it in the workflow’s path filters.
 
 ## Plan a feature
 
@@ -52,7 +52,7 @@ bun run spec:check
 
 `spec:check` checks the prerequisites for every feature without switching your selection. It doesn't judge the design or verify task completion. Keep domain rules and use cases independent of HTTP frameworks, database drivers and host bindings. Write project code and tests in strict TypeScript. Follow the [runtime guidance](.agents/skills/internal/ziptwig/backend/ziptwig-runtime/SKILL.md) for storage, CI and packaging.
 
-Keep public CLI skills in `skills/` and contributor skills in `.agents/skills/internal/ziptwig/<area>/<name>/`. The [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/creating-skills.md#skill-discovery) scans three directory levels under `.agents/skills/` by default. Run `npx skills add . --list` from the repository root to check that only public skills appear.
+Keep installable agent skills in `skills/` and contributor skills in `.agents/skills/internal/ziptwig/<area>/<name>/`. Run `bunx skills add . --list` from the repository root to check which skills the [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/creating-skills.md#skill-discovery) finds.
 
 ## Open a pull request
 
@@ -64,7 +64,7 @@ Run `bun run check` and the affected tests. The check covers TypeScript, Biome, 
 
 Link the issue and feature directory. Include failures, fixes, verification, compatibility risks and any migration or rollback steps. Explain skipped checks. For prose changes, verify the examples and links. Never post credentials, private URLs, visitor records or production logs. Reviewers should check access control, data retention, concurrent writes, backend parity and redirect cost.
 
-The required **Merge gate** combines contribution policy, application checks and native Linux and macOS builds for AMD64 and ARM64. Editing the PR title reruns the checks. The workflow does not publish from a PR or push.
+The **Merge gate** job combines contribution policy, application checks and native Linux and macOS builds for AMD64 and ARM64. Editing the PR title reruns the checks. The release workflow does not publish from a PR or push. A separate workflow publishes documentation on qualifying pushes to `main`.
 
 ## Test Redis topologies
 
@@ -93,7 +93,7 @@ This is a native storage integration test, not part of the Shlink comparison bel
 
 ## Test MySQL and MariaDB storage
 
-With a local Docker socket and the pinned Bun version, pull the two images pinned in `test/e2e/deployment/mysql.test.ts`:
+With a local Docker socket and the pinned Bun version, pull the two database images used by the deployment test:
 
 ```sh
 docker pull mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
@@ -126,13 +126,15 @@ curl -fsSL -o ".local/$client" "https://github.com/getshlink/shlink-web-client/r
 ZIPTWIG_WEB_CLIENT=".local/$client" bun run test:e2e:external
 ```
 
-Both comparisons write `.local/contract-coverage.json`. Review [known differences](contract/drift.json) before changing an assertion. Local startup checks do not prove that hosted providers work. `bun run compare:upstream` checks the current Shlink release and schema digest without changing either pin.
+Both comparisons write `.local/contract-coverage.json`. Review the [compatibility notes](docs/guide/compatibility.md) before changing an assertion. Local startup checks do not prove that hosted providers work. `bun run compare:upstream` checks the current Shlink release and schema digest without changing either pin.
 
 ## Automatic releases
 
-[CI and releases](.github/workflows/ci.yml) runs the upstream drift check every Monday at **00:00 UTC**. It considers a stable release every other Monday at that time, starting **4 January 2027**. The two-week interval runs across month and year boundaries. To release sooner, choose **Actions → CI and releases → Run workflow → main**. A manual run skips the wait, not the checks. Both paths publish stable versions only.
+A **protected `main` branch** is required for both scheduled and manual releases. Without branch protection or an applicable ruleset, CI runs checks but skips version selection and publishing.
 
-The first release is `v0.1.0`. After that, the highest change since the last stable tag wins:
+[CI and releases](https://github.com/ziptwig/ziptwig/actions/workflows/ci.yml) schedules an upstream drift check every Monday at **00:00 UTC**. Every other Monday, starting **4 January 2027**, the same run can select a stable release. The two-week interval continues across month and year boundaries. To request an earlier release, choose **Actions → CI and releases → Run workflow → main**. A manual run skips the wait, not the checks.
+
+The first eligible release uses `v0.1.0`. After that, the highest-impact change since the last stable tag determines the version:
 
 | Squash commit | Release |
 | --- | --- |
@@ -141,10 +143,10 @@ The first release is `v0.1.0`. After that, the highest change since the last sta
 | `fix`, `perf`, `revert` | Patch |
 | Only other changes, or no changes | No release |
 
-Don't edit the source version or push release tags. [git-cliff](cliff.toml) generates the Conventional Changelog. CI stamps the selected version into the build workspace before testing. Only the publisher can write releases and packages. It checks that the tested revision is still the protected `main` tip. It stages four archives, `CHANGELOG.md` and `SHA256SUMS` in a draft, publishes the tested multi-architecture GHCR image, then publishes the release with notes for that version and updates `latest`.
+Don’t edit the source version or push release tags. [git-cliff](https://git-cliff.org/) generates the changelog. CI stamps the selected version into the build workspace before testing. Only the publish job has write access to releases and packages in this workflow. It checks that the tested revision is still the tip of `main`, stages four archives, `CHANGELOG.md` and `SHA256SUMS` in a draft, then publishes the versioned multi-architecture image. It checks the branch tip again before publishing the release and updating the image’s `latest` tag.
 
 Only `ziptwig/ziptwig` publishes releases. If publication fails, inspect the draft, tag and registry before retrying. GitHub Releases and GHCR are separate services. Never reuse a published version.
 
-GitHub creates new container packages as private, even for public repositories. After the first push to a new namespace, a package administrator must verify the image and linked repository, then [change the package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) to **Public**. This change is irreversible. Before announcing each release, verify that a signed-out user can download the archives and pull both `ghcr.io/ziptwig/ziptwig:<release-tag>` and `ghcr.io/ziptwig/ziptwig:latest`.
+GitHub Releases in a private repository require read access. GHCR manages [package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) separately. Keep new packages private unless the owner explicitly approves public distribution. Before announcing a release, verify that the intended users can download the archives and pull both `ghcr.io/ziptwig/ziptwig:<release-tag>` and `ghcr.io/ziptwig/ziptwig:latest`.
 
 Contributions use the [MIT license](LICENSE), except for files with their own terms, including [Spec Kit](.specify/LICENSE).

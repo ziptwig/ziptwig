@@ -13,7 +13,7 @@ const heart = await renderToString(h(Heart, { size: 15, fill: 'currentColor', 'a
 
 export default defineConfig({
   title: 'ZipTwig',
-  description: 'Self-host short links on your domain with a Shlink-compatible HTTP API. Start with Docker, run the standalone binary or deploy to Cloudflare Workers.',
+  description: 'Host short links on your own domain with ZipTwig. Learn how to run the server, manage links and check compatibility with the Shlink 5.2.1 HTTP API.',
   lang: 'en-US',
   cleanUrls: true,
   sitemap: { hostname: 'https://ziptwig.org' },
@@ -60,9 +60,9 @@ export default defineConfig({
         ...groups.map(({ title, path }) => ({ text: title, link: `/api/${path}` })),
       ] },
     ],
-    socialLinks: [{ icon: 'github', link: 'https://github.com/ziptwig/ziptwig', ariaLabel: 'ZipTwig on GitHub' }],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/ziptwig', ariaLabel: 'ZipTwig on GitHub' }],
     footer: {
-      copyright: `<a href="/licenses#ziptwig"><strong>© ${new Date().getUTCFullYear()} ZipTwig</strong></a>. Brought to you with ${heart}<span class="visually-hidden">love</span> by <a href="https://github.com/rafalopilowski1">Rafał Opiłowski</a>.`,
+      copyright: `<a href="/licenses#ziptwig"><strong>© ${new Date().getUTCFullYear()} ZipTwig</strong></a>. Created by <a href="https://github.com/rafalopilowski1">Rafał Opiłowski</a> ${heart}`,
     },
   },
 })

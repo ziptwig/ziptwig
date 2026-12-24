@@ -28,7 +28,7 @@ const guidance: Record<string, { description: string; remedy: string }> = {
     remedy: 'Compare those entries against the relevant [operation](/api/#operations), correct the values and retry. If `invalidElements` contains `path`, check that the path is correctly percent-encoded as UTF-8.',
   },
   'invalid-short-url-deletion': {
-    description: 'The link has more visits than the configured deletion threshold. The response includes `shortCode`, `threshold`, and `domain` if applicable.',
+    description: 'The link has reached or exceeded the configured visit threshold. The response includes `shortCode`, `threshold`, and `domain` if applicable.',
     remedy: 'Leave the link in place if its address must stay valid, or ask the operator to review the [deletion threshold](/deploy/configuration#short-codes-and-redirects) before retrying. Changing the server-wide threshold affects other links too.',
   },
   'malformed-request-body': {
@@ -41,7 +41,7 @@ const guidance: Record<string, { description: string; remedy: string }> = {
   },
   'missing-authentication': {
     description: 'The API did not receive a non-empty credential in the required location. The problem names either `expectedHeaders` or the expected query `param`.',
-    remedy: 'Send `X-Api-Key` on management requests. Only `GET /rest/v3/short-urls/shorten` requires the `apiKey` query parameter instead. See [authentication](/api/#authentication).',
+    remedy: 'Send `X-Api-Key` on management requests. Single-step shortening under `/rest/v1`, `/rest/v2` or `/rest/v3` requires the `apiKey` query parameter instead, for both GET and HEAD. See [authentication](/api/#authentication).',
   },
   'non-unique-slug': {
     description: 'A short link on the same domain already uses the requested custom slug. The response includes `customSlug` and, for a custom domain, `domain`.',
@@ -57,7 +57,7 @@ const guidance: Record<string, { description: string; remedy: string }> = {
   },
   'short-url-not-found': {
     description: 'No short link with the requested code and domain is visible to the API key. This applies to management operations on a link, its rules or its visits; it is not the public redirect’s HTML error page.',
-    remedy: 'Use the exact `shortCode`, URL-encode it in the path and supply `?domain=…` for a custom domain. For a default-domain link, omit `domain`. Use [List short links](/api/links#operation-listShortUrls) to confirm that the key can see the link.',
+    remedy: 'Use the exact `shortCode` and URL-encode it in the path. For a custom domain, pass its hostname and any non-default port in `domain`. For a default-domain link, omit `domain`. Use [List short links](/api/links#operation-listShortUrls) to confirm that the key can see the link.',
   },
   'tag-conflict': {
     description: 'The requested tag rename would use a tag name that already exists. The response identifies `oldName` and `newName`.',

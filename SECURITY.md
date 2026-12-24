@@ -1,6 +1,6 @@
 # Security policy
 
-Use [GitHub’s private vulnerability report form](https://github.com/ziptwig/ziptwig/security/advisories/new) to report suspected vulnerabilities. If the form is unavailable, ask a maintainer to enable private reporting. Do not share vulnerability details publicly or attach a production database.
+Report suspected vulnerabilities privately to a ZipTwig maintainer. If you don’t have a private contact, ask for a secure reporting channel without describing the vulnerability. Do not post details publicly or attach a production database.
 
 Include the affected revision, runtime and backend, a minimal reproduction with synthetic URLs and credentials, the impact and any safe workaround. Redact API keys, query strings, visitor information, tokens and connection strings. Rotate credentials immediately if they were exposed.
 

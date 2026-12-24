@@ -10,8 +10,8 @@ Start with the local server, `API_KEY`, `DEFAULT_ORIGIN`, and the `article` link
 
 ```sh
 api="$DEFAULT_ORIGIN/rest/v3"
-curl --get "$api/short-urls" \
-  -H "X-Api-Key: $API_KEY" \
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- --get "$api/short-urls" \
   --data-urlencode 'tags[]=docs'
 ```
 
@@ -21,15 +21,15 @@ Add a `--data-urlencode` argument for each filter. For example, `domain=DEFAULT`
 
 Use `searchTerm` to search link text and tags, or `startDate` and `endDate` to filter by creation time. `excludeMaxVisitsReached=true` hides links that have reached their visit limit. `excludePastValidUntil=true` hides expired links. Neither filter hides links whose `validSince` is still in the future.
 
-## Edit a disposable link
+## Change a destination without changing the short URL {#edit-a-disposable-link}
 
-Use the same shell so `$api` still points to your local server. Create a test link with the short code `campaign` and turn off query forwarding:
+Use the [local test server](/guide/getting-started) and set `api="$DEFAULT_ORIGIN/rest/v3"` if you skipped the previous example. Create a test link with the short code `campaign` and turn off query forwarding:
 
 ```sh
-curl "$api/short-urls" \
-  -H "X-Api-Key: $API_KEY" \
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- "$api/short-urls" \
   --json '{
-    "longUrl": "https://example.org/campaign",
+    "longUrl": "https://example.org/preview",
     "customSlug": "campaign",
     "forwardQuery": false
   }'
@@ -37,13 +37,21 @@ curl "$api/short-urls" \
 
 **Only edit the link you just created.** If the API returns `non-unique-slug`, another link on this domain already uses `campaign`. Set `customSlug` to a different short code and retry the creation request. Use the `shortCode` from the successful response in place of `campaign` in the paths below.
 
+Save the `shortUrl` from the response. To send visitors to the campaign page instead of the preview, update `longUrl` on the existing link:
+
 ```sh
-curl -X PATCH "$api/short-urls/campaign" \
-  -H "X-Api-Key: $API_KEY" \
-  --json '{"title":"Campaign landing page"}'
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- -X PATCH "$api/short-urls/campaign" \
+  --json '{"longUrl":"https://example.org/campaign","title":"Campaign landing page"}'
 ```
 
-Check `title` in the response. `PATCH` leaves omitted fields unchanged. Supplying `tags` replaces the tag list.
+The response should show the same `shortUrl` and `shortCode` with the new `longUrl` and `title`. Check the redirect without recording a visit:
+
+```sh
+curl -I "$DEFAULT_ORIGIN/campaign"
+```
+
+Look for `Location: https://example.org/campaign`. This changes the default destination. A matching redirect rule can still send visitors elsewhere, and a browser or proxy may reuse a cached redirect. If you include `tags` in the update, the new list replaces the old one.
 
 To limit a link, send `validSince`, `validUntil` and `maxVisits` at the top level. Read them back under `meta`. Use ISO 8601 timestamps with an explicit offset. Once the number of tracked visits reaches `maxVisits`, the link no longer redirects to its destination.
 
@@ -52,8 +60,8 @@ To limit a link, send `validSince`, `validUntil` and `maxVisits` at the top leve
 On the disposable link, send `?channel=email` to a separate destination. `PATCH` and `POST` to `redirect-rules` both **replace the entire list**. On a real link, read the current rules first and include any you want to keep. An empty array or an omitted `redirectRules` field clears them.
 
 ```sh
-curl "$api/short-urls/campaign/redirect-rules" \
-  -H "X-Api-Key: $API_KEY" \
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- "$api/short-urls/campaign/redirect-rules" \
   --json '{
     "redirectRules": [{
       "longUrl": "https://example.org/email",
@@ -88,8 +96,8 @@ Set a fallback for requests to the base URL, a missing or inactive short link, o
 On the disposable instance, set the invalid-link fallback for the default host:
 
 ```sh
-curl -X PATCH "$api/domains/redirects" \
-  -H "X-Api-Key: $API_KEY" \
+printf 'X-Api-Key: %s\n' "$API_KEY" | \
+  curl -H @- -X PATCH "$api/domains/redirects" \
   --json '{"domain":"127.0.0.1:8787","invalidShortUrlRedirect":"https://example.org/help"}'
 curl -I "$DEFAULT_ORIGIN/not-a-real-code"
 ```
