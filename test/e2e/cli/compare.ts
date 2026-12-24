@@ -14,7 +14,7 @@ const normalize = (output: string) =>
 async function invoke(command: string[], input: string, env?: Record<string, string>) {
 	const child = Bun.spawn(command, {
 		env,
-		stdin: Buffer.from(input),
+		stdin: input ? Buffer.from(input) : "ignore",
 		stdout: "pipe",
 		stderr: "pipe",
 		timeout: 10_000,
@@ -42,8 +42,10 @@ export async function compareConsole() {
 			["-e", "AUTO_RESOLVE_TITLES=false"],
 			async (_, container) => {
 				async function compare(args: string[], input = "") {
+					// For EOF prompts, leave stdin closed rather than forwarding an empty Docker stream.
+					const exec = input ? ["docker", "exec", "-i"] : ["docker", "exec"];
 					const [reference, native] = await Promise.all([
-						invoke(["docker", "exec", "-i", container, "bin/cli", ...args], input),
+						invoke([...exec, container, "bin/cli", ...args], input),
 						invoke(["./dist/ziptwig", ...args], input, env),
 					]);
 					deepStrictEqual(native, reference, args.join(" "));

@@ -1,8 +1,10 @@
-import { Database } from "bun:sqlite";
+import { Database, type SQLQueryBindings } from "bun:sqlite";
 import type { SQL } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/bun-sqlite";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import type { Database as Store } from "../../database/connection";
 import { migrateSQLite } from "../migrations/sqlite";
+
+const dialect = new SQLiteSyncDialect();
 
 export function openDatabase(path = ":memory:") {
 	const db = new Database(path, { create: true, strict: true });
@@ -17,20 +19,23 @@ export function openDatabase(path = ":memory:") {
 }
 
 export function localBinding(client: Database): Store {
-	const db = drizzle(client);
+	function rows<T>(query: SQL) {
+		const { sql, params } = dialect.sqlToQuery(query);
+		// Drizzle's Bun session prepares on every call. Cache only the SQL in Bun's
+		// bounded per-connection cache and rebind Drizzle's untyped parameters each time.
+		return client.query<T, SQLQueryBindings[]>(sql).all(...(params as SQLQueryBindings[]));
+	}
 	return {
 		dialect: "sqlite",
 		async first<T>(query: SQL) {
-			// Drizzle's Bun get() returns positional values for unprojected SQL.
-			return db.all<T>(query)[0] ?? null;
+			return rows<T>(query)[0] ?? null;
 		},
 		async all<T>(query: SQL) {
-			return db.all<T>(query);
+			return rows<T>(query);
 		},
 		async batch<T>(queries: SQL[], mode = "write") {
-			return db.transaction((tx) => queries.map((q) => tx.all<T>(q)), {
-				behavior: mode === "read" ? "deferred" : "immediate",
-			});
+			const batch = client.transaction(() => queries.map(rows<T>));
+			return mode === "read" ? batch.deferred() : batch.immediate();
 		},
 	};
 }

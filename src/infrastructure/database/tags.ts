@@ -31,7 +31,7 @@ export function readTags(db: Database, scope: Scope, filter: TagFilter, window: 
 		: sql.empty();
 	return readPage<{ name: string }>(
 		db,
-		sql`SELECT name FROM tags ${visible} ${where} ORDER BY name ${order}`,
+		{ rows: sql`SELECT name FROM tags ${visible} ${where}`, orderBy: sql`ORDER BY name ${order}` },
 		window,
 	);
 }
@@ -44,17 +44,23 @@ export function readTagStats(db: Database, scope: Scope, filter: TagFilter, wind
 	if (filter.field === "shortUrlsCount") sort = sql`${shortUrlsCount}`;
 	if (filter.field === "visits") sort = sql`total`;
 	if (filter.field === "nonBotVisits") sort = sql`(coalesce(stats.total, 0) - coalesce(stats.bots, 0))`;
+	const scoped = restricted(scope);
 	return readPage<TagStats>(
 		db,
-		sql`
-			SELECT name AS tag, coalesce(stats.n, 0) AS ${shortUrlsCount},
-		       coalesce(stats.total, 0) AS total, coalesce(stats.bots, 0) AS bots
-		FROM tags ${restricted(scope) ? sql`INNER` : sql`LEFT`} JOIN (
-			SELECT j.value AS tag, count(*) AS n, sum(l.total) AS total, sum(l.bots) AS bots
-			FROM links AS l ${crossJson(db, sql`l.tags`)} AS j
-			WHERE 1 = 1${linkScope(scope)} GROUP BY j.value
-		) stats ON stats.tag = tags.name
-  ${where} ORDER BY ${sort} ${order}${sort === name ? sql.empty() : sql`, name ASC`}`,
+		{
+			rows: sql`
+				SELECT name AS tag, coalesce(stats.n, 0) AS ${shortUrlsCount},
+				       coalesce(stats.total, 0) AS total, coalesce(stats.bots, 0) AS bots
+				FROM tags ${scoped ? sql`INNER` : sql`LEFT`} JOIN (
+					SELECT j.value AS tag, count(*) AS n, sum(l.total) AS total, sum(l.bots) AS bots
+					FROM links AS l ${crossJson(db, sql`l.tags`)} AS j
+					WHERE 1 = 1${linkScope(scope)} GROUP BY j.value
+				) stats ON stats.tag = tags.name
+				${where}`,
+			orderBy: sql`ORDER BY ${sort} ${order}${sort === name ? sql.empty() : sql`, name ASC`}`,
+			// Only the scoped inner join can change which tags are visible.
+			matches: scoped || window.size === null ? undefined : sql`SELECT name FROM tags ${where}`,
+		},
 		window,
 	);
 }

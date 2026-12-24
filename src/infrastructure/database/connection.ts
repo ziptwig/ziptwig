@@ -31,9 +31,11 @@ export async function hasDefaultDomain(db: Database) {
 	return !!(await db.first(sql`SELECT 1 FROM domains WHERE domain = ''`));
 }
 
-export async function readPage<T>(db: Database, query: SQL, window: Window) {
+type PageQuery = { rows: SQL; orderBy: SQL; matches?: SQL };
+
+export async function readPage<T>(db: Database, query: PageQuery, window: Window) {
 	if (window.size !== null) return counted<T>(db, query, window.size, window.offset);
-	const data = await db.all<T>(query);
+	const data = await db.all<T>(sql`${query.rows} ${query.orderBy}`);
 	return { data, total: data.length };
 }
 
@@ -63,11 +65,12 @@ export function changed(db: Database, query: SQL, column: SQL) {
 		: sql`${query} RETURNING ${column}`;
 }
 
-export async function counted<T>(db: Database, query: SQL, limit: number, offset: number) {
+export async function counted<T>(db: Database, query: PageQuery, limit: number, offset: number) {
+	// Count the same snapshot without sorting all matches before limiting the page.
 	const [count, data] = await db.batch(
 		[
-			sql`SELECT count(*) AS n FROM (${query}${db.dialect === "mssql" ? sql` OFFSET 0 ROWS` : sql.empty()}) AS matches`,
-			sql`${query} ${pageLimit(db, limit, offset)}`,
+			sql`SELECT count(*) AS n FROM (${query.matches ?? query.rows}) AS matches`,
+			sql`${query.rows} ${query.orderBy} ${pageLimit(db, limit, offset)}`,
 		],
 		"read",
 	);

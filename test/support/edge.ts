@@ -10,7 +10,9 @@ let initialized: Promise<D1Result[]> | undefined;
 export default {
 	async fetch(
 		request: Request,
-		env: { DB: D1Database; API_KEY: string; API_KEYS: string },
+		env: { DB: D1Database; API_KEY: string; API_KEYS: string } & Partial<typeof defaults> & {
+				MERCURE_JWT_SECRET?: string;
+			},
 		ctx: ExecutionContext,
 	) {
 		initialized ??= env.DB.batch(
@@ -22,10 +24,8 @@ export default {
 			request,
 			{
 				...defaults,
-				DB: env.DB,
+				...env,
 				DEFAULT_ORIGIN: origin,
-				API_KEY: env.API_KEY,
-				API_KEYS: env.API_KEYS,
 			},
 			ctx,
 		);

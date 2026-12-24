@@ -13,7 +13,10 @@ async function docker(...args: string[]) {
 	return stdout.trim();
 }
 
-async function waitForHealth(base: URL, mount: string) {
+export async function readyServer(container: string, mount = "") {
+	const address = await localDocker("port", container, "8080/tcp");
+	if (!/^127\.0\.0\.1:\d+$/.test(address)) throw new Error(`Unexpected Docker binding: ${address}`);
+	const base = new URL(`http://${address}`);
 	const deadline = Date.now() + 30_000;
 	let lastError: unknown;
 	while (Date.now() < deadline) {
@@ -25,7 +28,7 @@ async function waitForHealth(base: URL, mount: string) {
 				signal: AbortSignal.timeout(1000),
 			});
 			const body = await response.text();
-			if (response.ok) return;
+			if (response.ok) return base;
 			lastError = `${response.status} ${body}`;
 		} catch (error) {
 			// Docker publishes the port before Shlink has initialized SQLite and started HTTP.
@@ -33,7 +36,7 @@ async function waitForHealth(base: URL, mount: string) {
 		}
 		await Bun.sleep(200);
 	}
-	throw new Error(`Shlink did not become ready: ${lastError}`);
+	throw new Error(`Server did not become ready: ${lastError}`);
 }
 const host = await docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}");
 if (!host.startsWith("unix://")) throw new Error("Comparison requires a local Docker socket");
@@ -81,12 +84,8 @@ export async function withReference<T>(
 		digest,
 	);
 	try {
-		const address = await localDocker("port", container, "8080/tcp");
-		if (!/^127\.0\.0\.1:\d+$/.test(address)) throw new Error(`Unexpected Docker binding: ${address}`);
-		const reference = new URL(`http://${address}`);
 		const mount = options.find((arg) => arg.startsWith("BASE_PATH="))?.slice("BASE_PATH=".length) ?? "";
-		await waitForHealth(reference, mount);
-		return await fn(reference, container);
+		return await fn(await readyServer(container, mount), container);
 	} finally {
 		await localDocker("rm", "-f", container);
 	}

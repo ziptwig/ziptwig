@@ -21,7 +21,7 @@ function installation(directory: string, environmentKeys = true) {
 	};
 	const command = (args: string[]) => [process.execPath, "--no-env-file", "server.ts", ...args];
 	return {
-		start: () => Bun.spawn(command([]), { cwd, env, stdout: "pipe", stderr: "inherit", timeout: 4_000 }),
+		start: () => Bun.spawn(command([]), { cwd, env, stdout: "pipe", stderr: "inherit" }),
 		run(...args: string[]) {
 			return Bun.spawnSync(command([...args, "--no-interaction"]), {
 				cwd,
@@ -46,10 +46,13 @@ function installation(directory: string, environmentKeys = true) {
 
 async function listenerUrl(stdout: ReadableStream<Uint8Array>) {
 	const reader = stdout.getReader();
+	const startupTimeout = setTimeout(() => reader.cancel(), 4_000);
 	try {
-		const { value } = await reader.read();
+		const { done, value } = await reader.read();
+		if (done) throw new Error("Server did not announce its listener within 4 seconds");
 		return new TextDecoder().decode(value).trim().replace("ZipTwig listening at ", "");
 	} finally {
+		clearTimeout(startupTimeout);
 		reader.releaseLock();
 	}
 }

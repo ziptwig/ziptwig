@@ -87,7 +87,10 @@ export function readLinks(
 		: sql`*`;
 	return readPage<Link & { managed_author_name?: string | null }>(
 		db,
-		sql`SELECT ${columns} FROM links${conditions} ORDER BY ${column} ${sort}, id ${sort}`,
+		{
+			rows: sql`SELECT ${columns} FROM links${conditions}`,
+			orderBy: sql`ORDER BY ${column} ${sort}, id ${sort}`,
+		},
 		window,
 	);
 }

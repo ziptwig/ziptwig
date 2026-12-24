@@ -103,13 +103,13 @@ export async function readVisits(
 	const query = (before: Visit["id"] | null) => sql`
 		SELECT id, referer, visited_at AS date, user_agent AS "userAgent", location, potential_bot AS "potentialBot",
 		       visited_url AS "visitedUrl", redirect_url AS "redirectUrl", ${type} AS type
-		FROM visits WHERE ${where}${before === null ? sql.empty() : sql` AND id < ${before}`}
-		ORDER BY id DESC`;
+		FROM visits WHERE ${where}${before === null ? sql.empty() : sql` AND id < ${before}`}`;
+	const orderBy = sql`ORDER BY id DESC`;
 	// Bound D1 results; descending IDs exclude later inserts without rescanning the offset.
 	const chunk = 512;
 	const { data, total } = await counted<Visit>(
 		db,
-		query(null),
+		{ rows: query(null), orderBy },
 		Math.min(chunk, window.size ?? chunk),
 		window.offset,
 	);
@@ -118,6 +118,6 @@ export async function readVisits(
 		total,
 		chunk,
 		next: (cursor: Visit["id"], limit: number) =>
-			db.all<Visit>(sql`${query(cursor)} ${pageLimit(db, limit)}`),
+			db.all<Visit>(sql`${query(cursor)} ${orderBy} ${pageLimit(db, limit)}`),
 	};
 }

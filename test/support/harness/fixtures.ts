@@ -45,17 +45,24 @@ export async function withPostgres<T>(
 		"postgres",
 	);
 	const password = crypto.randomUUID();
-	const container = await docker(
-		"run",
-		"--rm",
-		"--pull=never",
-		"-d",
-		"-p",
-		"127.0.0.1::5432",
-		"-e",
-		`POSTGRES_PASSWORD=${password}`,
-		postgresImage,
-	);
+	const credentials = (await $`mktemp`.text()).trim();
+	let container: string;
+	try {
+		await Bun.write(credentials, `POSTGRES_PASSWORD=${password}\n`);
+		container = await docker(
+			"run",
+			"--rm",
+			"--pull=never",
+			"-d",
+			"-p",
+			"127.0.0.1::5432",
+			"--env-file",
+			credentials,
+			postgresImage,
+		);
+	} finally {
+		await Bun.file(credentials).delete();
+	}
 	try {
 		await docker(
 			"exec",
@@ -123,7 +130,12 @@ export async function withDatabases<T>(
 	});
 }
 
-export async function withEdge<T>(apiKey: string, apiKeys: string, fn: (base: URL) => Promise<T>) {
+export async function withEdge<T>(
+	apiKey: string,
+	apiKeys: string,
+	fn: (base: URL) => Promise<T>,
+	settings: Record<string, string> = {},
+) {
 	await mkdir(".local", { recursive: true });
 	const dir = await mkdtemp(".local/compare-");
 	let proc: Bun.Subprocess<"ignore", "pipe", "inherit"> | undefined;
@@ -143,7 +155,7 @@ export async function withEdge<T>(apiKey: string, apiKeys: string, fn: (base: UR
 				compatibility_date: "2026-12-17",
 				main: "edge.js",
 				no_bundle: true,
-				vars: { API_KEY: apiKey, API_KEYS: apiKeys },
+				vars: { ...settings, API_KEY: apiKey, API_KEYS: apiKeys },
 				d1_databases: [{ binding: "DB", database_name: "compare", database_id: crypto.randomUUID() }],
 			}),
 		);
