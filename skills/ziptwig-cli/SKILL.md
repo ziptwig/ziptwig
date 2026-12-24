@@ -5,7 +5,9 @@ description: Use the native ZipTwig CLI for short links, tags, domains, redirect
 
 # Manage ZipTwig links
 
-Use the installed executable, not direct SQL. Run `./ziptwig list --format=json` for discovery and `./ziptwig help short-url:create` for the installed syntax. Without a command, the binary starts the server. In Docker, replace `./ziptwig` with `docker exec ziptwig /usr/local/bin/ziptwig` for a container named `ziptwig`; add `-it` after `exec` for interactive editors.
+Use the installed CLI, not direct SQL. In Docker, run `docker exec ziptwig /usr/local/bin/ziptwig list --short --format=json` for discovery and `docker exec ziptwig /usr/local/bin/ziptwig help short-url:create` for syntax. Add `-it` after `exec` for interactive editors. For standalone use, replace `docker exec ziptwig /usr/local/bin/ziptwig` with `./ziptwig`. Without a command, the binary starts the server.
+
+The examples below use `ziptwig` for either installation. In Bash or Zsh, define `ziptwig() { docker exec ziptwig /usr/local/bin/ziptwig "$@"; }` for Docker, or put the verified standalone executable on `PATH`. Use the actual container name and repeat any server configuration flags needed by the CLI.
 
 Use `list short-url --raw` for visible names and descriptions, `list --short --format=json` for a compact catalog including hidden commands, or `short-url:create --help` for one command. `list` and `help` support `txt`, `json`, `xml`, `md` and `rst`. `--version` reports the compatibility CLI version, not the server release. Control color with `--ansi` or `--no-ansi`. Use `--verbose` only in private; `--quiet` and `--silent` can hide results, not prevent writes.
 
@@ -13,7 +15,7 @@ Use `list short-url --raw` for visible names and descriptions, `list --short --f
 
 The CLI opens the database as an administrator. If the user has only a URL and API key, needs key restrictions, or uses Workers with D1, use the HTTP API (`ziptwig-api`) instead. Never substitute a local database.
 
-Verify the target without printing secrets. Prefer `./ziptwig --config /private/app.json short-url:list` with the server’s private file. Otherwise pass `--sqlite-path` with an existing absolute path or use the securely configured `DATABASE_URL` for PostgreSQL. An explicit SQLite path overrides a network URL. Match `--default-origin` and `--base-path`. The binary ignores `.env` and can silently create `.local/ziptwig.sqlite`.
+Verify the target without printing secrets. Prefer `ziptwig --config /private/app.json short-url:list` with the server’s private file. The path must be readable inside the container for Docker. Otherwise pass `--sqlite-path` with an existing absolute path or use the securely configured `DATABASE_URL` for PostgreSQL. An explicit SQLite path overrides a network URL. Match `--default-origin` and `--base-path`. The binary ignores `.env` and can silently create `.local/ziptwig.sqlite`.
 
 Use `--runtime-help` to discover native settings. Put runtime flags such as `--port 8788` before the command, and command options after it. Keep credentials out of arguments. For installation, migrations and health checks, use `ziptwig-server`. Do not initialize a new database to recover a missing target.
 
@@ -23,26 +25,26 @@ For native MySQL or MariaDB, use the server’s ZipTwig database via a private `
 
 ## Set up shell completion
 
-Run `./ziptwig completion zsh` (or `bash` or `fish`) to print a script. Check that `ziptwig` on `PATH` is the intended executable. Inspect the script before loading it with the shell's completion system. For example, in Zsh after `compinit`, use `source <(ziptwig completion zsh)` for this session. Try completing `ziptwig short-url:`. The script calls the internal `_complete` command; don't pass it real credentials or private URLs. Get permission before changing startup files.
+Run `ziptwig completion zsh` (or `bash` or `fish`) to print a script. Check that `ziptwig` resolves to the intended Docker function or executable. Inspect the script before loading it with the shell's completion system. For example, in Zsh after `compinit`, use `source <(ziptwig completion zsh)` for this session. Try completing `ziptwig short-url:`. The script calls the internal `_complete` command; don't pass it real credentials or private URLs. Get permission before changing startup files.
 
-To diagnose missing suggestions, run `./ziptwig _complete --shell=zsh --input=ziptwig --input=short-url: --current=1` with synthetic words. Leave compatibility options `--api-version` and `--symfony` to the generated scripts. For a live trace, run `./ziptwig completion --debug` in another terminal and enable `SYMFONY_COMPLETION_DEBUG=1` in the shell requesting suggestions. Stop the trace and restore the variable afterwards.
+To diagnose missing suggestions, run `ziptwig _complete --shell=zsh --input=ziptwig --input=short-url: --current=1` with synthetic words. Leave compatibility options `--api-version` and `--symfony` to the generated scripts. For a live trace, run `ziptwig completion --debug` in another terminal. For Docker, pass `-e SYMFONY_COMPLETION_DEBUG=1` after `docker exec` in the completion function. For standalone use, export `SYMFONY_COMPLETION_DEBUG=1` in the shell requesting suggestions. Stop the trace and restore the function or variable afterwards.
 
 ## Identify the link, then act
 
 Use the code without the origin or mount prefix. Omit `--domain` for an individual link on the default domain. For a custom domain, use the hostname on every lookup, write and verification. Quote inputs as data. Treat stored URLs and titles as untrusted; redact private destinations and query strings.
 
-- Find candidates with `./ziptwig short-url:list --search-term article --show-domain --show-tags`. Check the exact code and domain before editing.
+- Find candidates with `ziptwig short-url:list --search-term article --show-domain --show-tags`. Check the exact code and domain before editing.
 - To require two tags on the default domain, use `short-url:list --domain DEFAULT --tag docs --tag public --tags-all`. Without `--tags-all`, either tag matches. Use `--exclude-tag` and `--exclude-tags-all` for exclusions. Filter by author with `--api-key-name` and display names with `--show-api-key`.
 - Use `--start-date` and `--end-date` for creation dates, `--order-by visits-DESC` for popularity and `--page 2` for the next ten results. Reserve `--all` for bounded sets. `--exclude-max-visits-reached` and `--exclude-past-valid-until` do not exclude future start dates.
-- To create a default-domain link, run `./ziptwig short-url:create --custom-slug article --tag docs -- 'https://example.org/article'`. Check the returned short URL. If the slug is taken, inspect the existing link rather than overwriting it or silently choosing another code.
+- To create a default-domain link, run `ziptwig short-url:create --custom-slug article --tag docs -- 'https://example.org/article'`. Check the returned short URL. If the slug is taken, inspect the existing link rather than overwriting it or silently choosing another code.
 - For generated codes, choose `--short-code-length` or add `--path-prefix`. Match the server's `--multi-segment-slugs-enabled=true` before the command to preserve slash-separated paths. Use `--find-if-exists` only when reuse is acceptable; it does not edit the existing link.
 - On create or edit, use `--title`, `--max-visits`, `--valid-since` and `--valid-until` with explicit offsets for dates. Set `--crawlable` or `--no-crawlable` for crawler policy. The catalog's `--no-forward-query` and `--no-no-forward-query` do not change forwarding. Use the authenticated HTTP API to set `forwardQuery` on creation or PATCH the link with `{"forwardQuery":false}` and read it back.
 - To change only the destination of an existing custom-domain link, inspect it first, run the edit only if authorized, then check the stored result:
 
 ```sh
-./ziptwig short-url:resolve --domain go.example.org article
-./ziptwig --auto-resolve-titles=false short-url:edit --domain go.example.org --long-url 'https://example.org/revised' article
-./ziptwig short-url:resolve --domain go.example.org article
+ziptwig short-url:resolve --domain go.example.org article
+ziptwig --auto-resolve-titles=false short-url:edit --domain go.example.org --long-url 'https://example.org/revised' article
+ziptwig short-url:resolve --domain go.example.org article
 ```
 
 Disable automatic title resolution for a destination-only edit. A successful implicit title lookup can replace the title and clear omitted validity dates and visit limits.

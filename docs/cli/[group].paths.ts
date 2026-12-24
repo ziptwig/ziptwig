@@ -15,16 +15,16 @@ const guide: Record<string, { title: string; intro: string }> = {
 
 const notes: Record<string, string> = {
   _complete: 'The generated shell scripts call this hidden command. Use `completion` to set up completion instead of calling `_complete` directly.',
-  completion: 'With the executable on your `PATH` as `ziptwig`, save `ziptwig completion bash` to a file and source the file in Bash. Pass `fish` or `zsh` explicitly to produce a script for another shell.',
+  completion: 'Follow the [Docker or standalone shell setup](/cli/#enable-shell-completion) so the generated script can call `ziptwig` on the host. Pass `bash`, `fish` or `zsh` explicitly.',
   help: 'Use `--format=json`, `xml`, `md` or `rst` for a structured or document format. The default `txt` is for interactive reading.',
-  list: 'Use `./ziptwig list short-url` for one command group or `./ziptwig list --format=json` for the full pinned catalog, including hidden commands. The text listing omits hidden commands.',
+  list: 'Pass `short-url` to list one command group or `--short --format=json` for a compact catalog that includes hidden commands. The text listing omits hidden commands.',
   'api-key:initial': 'Creates the first managed key if no managed key exists. Prefer `api-key:generate` for interactive setup: passing a secret as a positional argument can expose it in shell history or the process list.',
   'api-key:generate': 'Copy the secret from the command output into a secret manager; listing keys does not reveal the secret. Specify `--name` to identify the key later. `--domain-only` accepts a non-default domain. Use ISO 8601 dates with an explicit offset.',
   'api-key:disable': 'Supply the managed key name, not the credential itself. An interactive run can prompt for the name.',
   'api-key:delete': 'Deletion revokes the key but does not delete its links. Reusing the deleted name does not give a new key access to its links.',
   'api-key:rename': 'Renaming changes the display name but preserves the secret and ownership of existing links.',
   'db:create': 'Creates or initializes schema objects inside the selected ZipTwig database. For a database server, provision the database itself first.',
-  'db:migrate': 'For native server databases use a migration role: `./ziptwig migrate:pg` for [PostgreSQL](/deploy/#postgresql-migrations), `./ziptwig migrate:mssql` for [SQL Server](/deploy/#sql-server-migrations) or `./ziptwig migrate:mysql` for [MySQL and MariaDB](/deploy/#mysql-and-mariadb-migrations). SQLite also applies its migrations when opened.',
+  'db:migrate': 'Use a migration role and follow the Docker or standalone instructions for [PostgreSQL](/deploy/#postgresql-migrations), [SQL Server](/deploy/#sql-server-migrations) or [MySQL and MariaDB](/deploy/#mysql-and-mariadb-migrations). SQLite also applies its migrations when opened.',
   'domain:redirects': 'This is an interactive editor. For automation, use the [domain redirect API](/api/domains#operation-setDomainRedirects). Supply the hostname, not a URL.',
   'env-var:read': 'The recognized names and defaults follow the pinned Shlink console, not all ZipTwig runtime settings. The command can print secrets. Do not copy its output into logs or support requests.',
   'integration:matomo:send-visits': 'Set the [Matomo CLI variables](/deploy/configuration#maintenance-commands). Review the date range and Matomo destination before confirming the transfer. Repeating an overlapping range sends the same visits again. Check the printed summary for failures.',
@@ -34,7 +34,7 @@ const notes: Record<string, string> = {
     'Supported sources are `bitly`, `yourls`, `csv`, `shlink` and `kutt`. The importer asks for source-specific settings. Use a separate target database: a later error can leave earlier imports in place. Use HTTPS for remote sources; plain HTTP is accepted only on loopback.',
     'For CSV, use `Long URL` and `Short code` headers. `Title`, `Domain` and `Tags` are optional. Separate tags with `|`. Choose comma or semicolon at the prompt. CSV imports do not include visit history.',
     'For YOURLS, install the [Shlink import plugin](https://getshlink.org/documentation/advanced/import-short-urls/#yourls) on the source first. The standard YOURLS API does not expose the actions needed by the importer. The supplied username and password are sent in the query string; protect access logs.',
-    'For Shlink, use `ziptwig short-url:import shlink --extended` to opt in to extra prompts for fallback redirects, API keys, and link ownership. For keys, enter a SQLite snapshot path or `@/path/to/file` containing a read-only database connection URL. This ZipTwig-only flag is not part of the pinned catalog below. See [Migrate from Shlink](/guide/migration) for what transfers.',
+    'For Shlink, add `shlink --extended` after `short-url:import` for extra prompts about fallback redirects, API keys and link ownership. For keys, enter a SQLite snapshot path or `@/path/to/file` containing a read-only database connection URL. In Docker, the file must be readable inside the container. This ZipTwig-only flag is not part of the pinned catalog below. See [Migrate from Shlink](/guide/migration) for both commands and what transfers.',
   ].join('\n\n'),
   'short-url:manage-rules': 'Use the interactive editor to add, remove or reorder rules. For scripted changes, the [redirect-rule API](/api/rules#operation-setShortUrlRedirectRules) replaces the entire rule list.',
   'short-url:resolve': 'Reads the stored destination without following the short link or recording a visit. To test a conditional redirect, make an HTTP `HEAD` request with the relevant headers and query parameters.',
@@ -70,6 +70,11 @@ function optionRow(option: Option) {
 
 const optionColumns = ['Option', 'Description', 'Default', 'Repeatable']
 
+function usageBlock(label: string, prefix: string, usage: string[]) {
+  const lines = usage.map(args => `${prefix} ${args}`)
+  return ['```text [' + label + ']', ...lines, '```'].join('\n')
+}
+
 export default {
   paths() {
     return catalog.namespaces.map(namespace => {
@@ -79,6 +84,7 @@ export default {
         `---\ndescription: ${JSON.stringify(page.intro.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replaceAll('`', ''))}\n---`,
         `# ${page.title}`,
         page.intro,
+        'The Docker examples use a running container named `ziptwig`. Use `docker exec -it` for interactive prompts and omit `-it` in scripts or when redirecting output.',
         '[Run the CLI against the intended database](/cli/#choose-the-database-first) and consult the [global options](/cli/console#global-options) for flags shared by commands.',
       ]
       if (namespace.id === '_global') sections.push(
@@ -93,7 +99,13 @@ export default {
           : command.name === 'db:migrate' ? 'Apply database schema migrations.' : command.description
         sections.push(`## ${code(command.name)} {#command-${anchor}}`, plain(description).trim())
         if (command.hidden) sections.push('Hidden from the default command listing.')
-        sections.push(`\`\`\`text\n${command.usage.map(usage => `ziptwig ${usage}`).join('\n')}\n\`\`\``)
+        const interactive = ['short-url:import', 'short-url:manage-rules', 'domain:redirects'].includes(command.name)
+        sections.push(
+          '::: code-group',
+          usageBlock('Docker', `docker exec ${interactive ? '-it ' : ''}ziptwig /usr/local/bin/ziptwig`, command.usage),
+          usageBlock('Standalone', './ziptwig', command.usage),
+          ':::',
+        )
         if (notes[command.name]) sections.push(notes[command.name])
         const args = Object.values(command.definition.arguments)
         if (args.length) sections.push(table(['Argument', 'Description', 'Required in usage', 'Default'], args.map(arg => [

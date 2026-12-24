@@ -17,7 +17,26 @@ export WRITER_KEY="$(openssl rand -hex 32)"
 export API_KEYS="$(printf '[{"name":"writer","key":"%s","authorOnly":true,"noOrphanVisits":true}]' "$WRITER_KEY")"
 ```
 
-Restart the local server with this environment, keeping its original `API_KEY` and database. Then list links with the new key:
+Apply the new environment to the local server, keeping its original `API_KEY` and database. These commands apply only to the disposable instance from Getting started. Docker recreates the container with the new setting and reuses the named volume; `docker restart` alone would keep the old environment.
+
+::: code-group
+
+```sh [Docker]
+docker stop ziptwig && docker rm ziptwig && \
+  docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
+    -e API_KEY -e API_KEYS -e DEFAULT_ORIGIN -v ziptwig-data:/var/lib/ziptwig "$image"
+```
+
+```sh [Standalone]
+kill "$ziptwig_pid"
+wait "$ziptwig_pid" 2>/dev/null
+./ziptwig --default-origin "$DEFAULT_ORIGIN" &
+ziptwig_pid=$!
+```
+
+::::
+
+Once the server is ready, list links with the new key:
 
 ```sh
 curl "$DEFAULT_ORIGIN/rest/v3/short-urls" -H "X-Api-Key: $WRITER_KEY"
@@ -35,15 +54,37 @@ Combine restrictions when appropriate. Author and domain scopes are not read-onl
 
 ## Manage keys in the database
 
-On SQLite, PostgreSQL, SQL Server, MySQL or MariaDB, use the [local CLI](/cli/api-key) against the application's database. For example, on a disposable instance:
+On SQLite, PostgreSQL, SQL Server, MySQL or MariaDB, run the [CLI](/cli/api-key) against the server’s database. For example, on the disposable local instance:
 
-```sh
+::: code-group
+
+```sh [Docker]
+docker exec ziptwig /usr/local/bin/ziptwig api-key:generate --name report-writer --author-only --no-orphan-visits
+```
+
+```sh [Standalone]
 ./ziptwig api-key:generate --name report-writer --author-only --no-orphan-visits
 ```
 
+::::
+
 Save the displayed secret to your secret manager. The new key can create links and manage links it created; it is not read-only. Add `--domain-only go.example.org` to restrict a key to a custom domain and `--expiration-date` to set its expiry. `api-key:list` lists managed key metadata, not secrets or environment keys.
 
-Use `api-key:disable report-writer` to revoke the managed key. Renaming a managed key preserves ownership; deleting a key and creating a new one with the same name does not transfer ownership. For a D1 deployment, manage keys through environment bindings; the native CLI cannot open the Worker database.
+To revoke the managed key, disable it:
+
+::: code-group
+
+```sh [Docker]
+docker exec ziptwig /usr/local/bin/ziptwig api-key:disable report-writer
+```
+
+```sh [Standalone]
+./ziptwig api-key:disable report-writer
+```
+
+::::
+
+Renaming a managed key preserves ownership; deleting a key and creating a new one with the same name does not transfer ownership. For a D1 deployment, manage keys through environment bindings; the CLI cannot open the Worker database.
 
 ## Separate browser and outbound origins
 
@@ -67,10 +108,10 @@ A lookup reads at most 64 KiB of HTML and has a three-second timeout. Each proce
 ## Put the server behind a reverse proxy
 
 1. **Set the public origin.** Set `DEFAULT_ORIGIN` to the canonical HTTPS origin without a path. If using a mount such as `/go`, set `BASE_PATH=/go` and forward the prefix unchanged. Health then lives at `/go/rest/health` and the API starts at `/go/rest/v3`.
-2. **Allowlist hostnames.** Route only configured short domains to ZipTwig, preserve the requested host and port, and provision DNS and TLS for each domain. Bind the native server to loopback or a private network and block direct public access to it.
-3. **Choose whose address to trust.** The native server uses the socket peer by default. Behind a proxy this is the proxy's address. If you need the visitor's address for IP rules, exclusions, or local GeoIP, use `--trust-cf-connecting-ip=true` (`TRUST_CF_CONNECTING_IP=true` in Compose) **only** when your trusted proxy always overwrites `CF-Connecting-IP` with a verified address and clients cannot reach the server directly. Never pass through a client-supplied header. On Workers, use Cloudflare's connecting address and location metadata.
+2. **Allowlist hostnames.** Route only configured short domains to ZipTwig, preserve the requested host and port, and provision DNS and TLS for each domain. Publish the Docker port only on loopback or a private network, or bind the standalone server to a private listener. Block direct public access.
+3. **Choose whose address to trust.** The server uses the socket peer by default. Behind a proxy this is the proxy’s address. If you need the visitor’s address for IP rules, exclusions, or local GeoIP, set `TRUST_CF_CONNECTING_IP=true` on the container or pass `--trust-cf-connecting-ip=true` to the standalone binary **only** when your trusted proxy always overwrites `CF-Connecting-IP` with a verified address and clients cannot reach the server directly. Never pass through a client-supplied header. On Workers, use Cloudflare’s connecting address and location metadata.
 
-   Before including `cloudflare` in `--geolocation-strategies` on Bun, enable [Add visitor location headers](https://developers.cloudflare.com/rules/transform/managed-transforms/reference/#add-visitor-location-headers). Block direct origin traffic. Make sure the proxy replaces or strips every incoming `CF-IPCountry`, `CF-Region`, `CF-IPCity`, `CF-IPLatitude`, `CF-IPLongitude` and `CF-Timezone` header, including fields it cannot determine. Otherwise a visitor could influence redirect rules and reports.
+   Before including `cloudflare` in `GEOLOCATION_STRATEGIES` for Docker or `--geolocation-strategies` for standalone, enable [Add visitor location headers](https://developers.cloudflare.com/rules/transform/managed-transforms/reference/#add-visitor-location-headers). Block direct origin traffic. Make sure the proxy replaces or strips every incoming `CF-IPCountry`, `CF-Region`, `CF-IPCity`, `CF-IPLatitude`, `CF-IPLongitude` and `CF-Timezone` header, including fields it cannot determine. Otherwise a visitor could influence redirect rules and reports.
 4. **Avoid stale redirects and sensitive logs.** Bypass shared caches for tracked redirects and pixels; caching can bypass visit recording, redirect rules, and visit limits. Avoid caching authenticated API responses. Keep API keys, subscriber tokens, and sensitive query strings out of proxy logs.
 
 Before routing production traffic, check health, create a disposable link, and confirm the redirect and its report on each supported hostname. See [Deployment](/deploy/) and [Visit reports and live updates](/guide/analytics).

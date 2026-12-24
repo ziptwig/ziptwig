@@ -7,14 +7,28 @@ description: Check Shlink 5.2.1 client compatibility, tested operations and inte
 ZipTwig targets the **HTTP API of [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1)**. The local comparison exercises all 26 operations in the pinned [OpenAPI document](https://github.com/getshlink/shlink-open-api-specs/blob/main/specs/v5.2.1/open-api-spec.json), including public redirects, pixels and health checks. Examples in the [API reference](/api/) use v3. The comparison also exercises v1 and v2.
 
 ::: warning Keep the databases separate
-Use the [native CLI](/cli/) with ZipTwig's own database. Never point it at a Shlink database. [Plan the Shlink data transfer](/guide/migration) separately from the client switch.
+Use the [ZipTwig CLI](/cli/) in Docker or with the standalone binary, always against ZipTwig’s own database. Never point it at a Shlink database. [Plan the Shlink data transfer](/guide/migration) separately from the client switch.
 
 Check how your client detects features. ZipTwig reports its own `version` in the health response, with the supported Shlink version in `shlinkVersion`. Clients that only read `version` may disable features. Problem types use `https://ziptwig.org/api/error/` rather than Shlink’s host.
 :::
 
 ## Run management commands
 
-The [CLI reference](/cli/) documents commands from the pinned 5.2.1 catalog. Use `./ziptwig help short-url:create` for the syntax supported by your installed binary. The CLI works directly with SQLite, PostgreSQL, SQL Server, MySQL or MariaDB, not with D1 or a remote HTTP API. Errors include native diagnostics, not PHP stack traces. Shell completion targets `ziptwig`; its debug log records suggestions, not command arguments.
+The [CLI reference](/cli/) documents commands from the pinned 5.2.1 catalog. Check the syntax supported by your installed version:
+
+::: code-group
+
+```sh [Docker]
+docker exec ziptwig /usr/local/bin/ziptwig help short-url:create
+```
+
+```sh [Standalone]
+./ziptwig help short-url:create
+```
+
+::::
+
+The CLI works directly with SQLite, PostgreSQL, SQL Server, MySQL or MariaDB, not with D1 or a remote HTTP API. Errors include native diagnostics, not PHP stack traces. Shell completion targets `ziptwig`; its debug log records suggestions, not command arguments.
 
 Renaming a console-managed API key preserves its links. If you delete the key and reuse its name, the new key does not inherit those links. [Environment keys](/guide/security) still identify authors by name.
 
@@ -42,7 +56,7 @@ Renaming a console-managed API key preserves its links. If you delete the key an
 | Date parsing | Named time zones, ISO weeks and relative calendar expressions are supported within 512 characters, not the full PHP date grammar. Prefer ISO 8601 with an explicit offset. ZipTwig preserves the exact instant across daylight-saving overlaps; Shlink 5.2.1 can reload the second occurrence of a local time as the first. |
 | Request limits | Bodies are limited to 2,000,000 bytes, JSON to 511 nesting levels, and forms to 1,000 fields and 64 bracket levels. File uploads are not supported. Single-step shortening requires one scalar `apiKey`: duplicate parameters, bracketed keys, leading spaces or NUL suffixes return `401`. Prefer the [header-authenticated endpoint](/api/#authentication). |
 | Concurrent writes | If two requests try to create links with the same short code on one domain, only one link is created. Equivalent `findIfExists` requests reuse a link, and only one request can consume the last available visit. Parallel Shlink 5.2.1 workers on PostgreSQL can admit both requests or return a stale edit response even when both edits persist. |
-| Operations | Use native `--default-origin` (or `DEFAULT_ORIGIN`) and private `DATABASE_URL` rather than Shlink's domain/protocol and database settings. Bun supports [shared maintenance locks](/deploy/configuration#redis-maintenance-locks), an opt-in [Redis/Valkey cache for public `robots.txt` pages](/deploy/configuration#shared-query-cache) and [live brokers](/deploy/configuration#live-brokers), including [standalone Redis, Cluster and Sentinel](/deploy/configuration#redis-connection). GeoLite refresh and Matomo history transfer are [native maintenance commands](/deploy/configuration#maintenance-commands). Live Matomo export requires a separate opt-in. |
+| Operations | Use `DEFAULT_ORIGIN` (or `--default-origin` for standalone) and private `DATABASE_URL` rather than Shlink’s domain/protocol and database settings. The Docker and standalone servers support [shared maintenance locks](/deploy/configuration#redis-maintenance-locks), an opt-in [Redis/Valkey cache for public `robots.txt` pages](/deploy/configuration#shared-query-cache) and [live brokers](/deploy/configuration#live-brokers), including [standalone Redis, Cluster and Sentinel](/deploy/configuration#redis-connection). GeoLite refresh and Matomo history transfer are [CLI maintenance commands](/deploy/configuration#maintenance-commands). Live Matomo export requires a separate opt-in. |
 
 ## What to verify before cutover
 

@@ -12,7 +12,7 @@ Start with the [local setup](/guide/getting-started). The commands below assume 
 curl -i http://127.0.0.1:8787/rest/health
 ```
 
-- **Connection refused:** Check the server’s startup output, `HOST` and `PORT`. The compiled server reads exported variables, not `.env`. If another process uses port 8787, set `PORT` to an unused port, update `DEFAULT_ORIGIN` to match and restart.
+- **Connection refused:** For Docker, check `docker logs ziptwig` and confirm the published port. In the local setup, Docker maps host port `8787` to container port `8080`. If the host port is in use, recreate the container with a free host port and matching `DEFAULT_ORIGIN`, keeping the data volume. For standalone, check the startup output and `HOST` and `PORT`. The binary reads exported variables, not `.env`. If port `8787` is in use, set `PORT` to a free port, update `DEFAULT_ORIGIN` to match and restart.
 - **404 or an HTML page:** Check `BASE_PATH` and the proxy route. Use `/rest/health` for the readiness check; the versioned `/rest/v1/health`, `/rest/v2/health`, and `/rest/v3/health` aliases also work. Requesting `/` does not open a dashboard.
 - **503:** Check that the database is reachable and the default domain is ready. Verify the SQLite directory is writable, the [PostgreSQL](/deploy/#postgresql-migrations), [SQL Server](/deploy/#sql-server-migrations) or [MySQL and MariaDB](/deploy/#mysql-and-mariadb-migrations) migration ran against the intended database, or the [Worker binding](/deploy/cloud#cloudflare-workers-and-d1) points to the migrated D1 database.
 
@@ -48,8 +48,8 @@ This shows `Location` without following the redirect or recording a visit. If th
 
 ## Links disappeared after a restart
 
-Check the working directory and `SQLITE_PATH`, the Compose project and volume names, or the selected database or D1 binding. A new empty database can pass a health check. Keep the old storage intact and follow [the recovery guide](/deploy/#back-up-and-roll-back) before changing any data.
+For Docker, check the mounted volume and, if using Compose, the project name. For standalone SQLite, check `SQLITE_PATH` and the working directory. For other storage, check the selected database or D1 binding. A new empty database can pass a health check. Keep the old storage intact and follow [the recovery guide](/deploy/#back-up-and-roll-back) before changing any data.
 
 ## The CLI lists different links than the API
 
-The CLI opens a database rather than connecting to the running server. Check `DATABASE_URL` or the absolute `SQLITE_PATH` in the same shell in which you launch the executable. If neither is set, the current working directory determines which `.local/ziptwig.sqlite` it opens or initializes. `DEFAULT_ORIGIN` and `BASE_PATH` also need to match to display the same short URLs. Finally, a [scoped HTTP key](/guide/security#use-scoped-api-keys) may hide links that the trusted operator sees in the CLI. See [choose the database first](/cli/#choose-the-database-first).
+The CLI opens a database rather than connecting to the running server. In Docker, run the CLI in the existing server container; a new container without the server’s volume or database connection won’t see its links. For standalone, check `DATABASE_URL` or the absolute `SQLITE_PATH` in the CLI’s environment. If neither is set, the current working directory determines which `.local/ziptwig.sqlite` it opens or initializes. `DEFAULT_ORIGIN` and `BASE_PATH` also need to match to display the same short URLs. Finally, a [scoped HTTP key](/guide/security#use-scoped-api-keys) may hide links that the trusted operator sees in the CLI. See [choose the database first](/cli/#choose-the-database-first).

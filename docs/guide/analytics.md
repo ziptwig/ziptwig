@@ -44,12 +44,21 @@ See the [API reference](/api/) for paths and more query options.
 
 ### Export or delete visit history
 
-To export the `article` visits from SQLite, PostgreSQL, SQL Server, MySQL or MariaDB without following the short URL, run the [native CLI](/cli/#choose-the-database-first) against the same database. Write the CSV to a private directory:
+To export the `article` visits from SQLite, PostgreSQL, SQL Server, MySQL or MariaDB without following the short URL, run the [CLI](/cli/#choose-the-database-first) against the server’s database. Set `REPORT_DIR` to the absolute path of a private directory on the host and use a new output file. In Docker, the host shell writes the CSV; don’t allocate a terminal with `-t`. For standalone SQLite, keep the server’s working directory unless you set an absolute database path.
 
-```sh
+::: code-group
+
+```sh [Docker]
 umask 077
-./ziptwig short-url:visits --format=csv article > article-visits.csv
+docker exec ziptwig /usr/local/bin/ziptwig short-url:visits --format=csv article > "$REPORT_DIR/article-visits.csv"
 ```
+
+```sh [Standalone]
+umask 077
+./ziptwig short-url:visits --format=csv article > "$REPORT_DIR/article-visits.csv"
+```
+
+::::
 
 Use `--start-date` and `--end-date` to limit the export. For large HTTP reports, read the filtered pages instead of fetching all visits in one request.
 
@@ -77,11 +86,41 @@ Skipped requests do not create visit notifications or consume a visit from `maxV
 
 ### Refresh location data or send a Matomo report
 
-On a native deployment, [`visit:download-db`](/cli/visit#command-visit-download-db) refreshes the local GeoLite2 City file. The server picks up replacements without a restart. Existing visit records do not change automatically. [`visit:locate`](/cli/visit#command-visit-locate) uses addresses already stored in the database; it cannot recover addresses that were never saved. Treat its output as sensitive because it can print those addresses. Use `--retry` to revisit empty locations and `--retry --all` to recalculate existing locations after confirmation. Recalculation can reduce precision if the stored address is anonymized. These commands do not update Cloudflare's location metadata.
+[`visit:download-db`](/cli/visit#command-visit-download-db) refreshes the local GeoLite2 City file. For downloads, provide a MaxMind license key through the private environment or configure a [trusted mirror](/deploy/configuration#maintenance-commands). Configure the server to use the same path as the CLI. For the Docker example, set `GEOLITE_DB_PATH=/var/lib/ziptwig/GeoLite2-City.mmdb` when creating the container so the file is in the persistent volume. For standalone, run from the server’s working directory and use the path shown or substitute the server’s configured path.
 
-Use the same GeoLite2 file as the server by putting `--geolite-db-path=/path/to/GeoLite2-City.mmdb` before `visit:download-db` or `visit:locate`.
+::: code-group
 
-[`integration:matomo:send-visits`](/cli/integration#command-integration-matomo-send-visits) sends stored visits from a selected date range. To send new visits from the Bun server, opt in separately with [both Matomo switches](/deploy/configuration#maintenance-commands). Avoid overlapping date ranges and visits already forwarded live: the command does not check whether a visit has already been sent.
+```sh [Docker]
+docker exec ziptwig /usr/local/bin/ziptwig visit:download-db
+docker exec ziptwig /usr/local/bin/ziptwig visit:locate
+```
+
+```sh [Standalone]
+./ziptwig --geolite-db-path=.local/GeoLite2-City.mmdb visit:download-db
+./ziptwig --geolite-db-path=.local/GeoLite2-City.mmdb visit:locate
+```
+
+::::
+
+The server picks up replacements without a restart, but existing visit records do not change automatically. [`visit:locate`](/cli/visit#command-visit-locate) uses addresses already stored in the database; it cannot recover addresses that were never saved. Treat its output as sensitive because it can print those addresses. Use `--retry` to revisit empty locations and `--retry --all` to recalculate existing locations after confirmation. For confirmation prompts in Docker, use `docker exec -it`. Recalculation can reduce precision if the stored address is anonymized. These commands do not update Cloudflare’s location metadata.
+
+[`integration:matomo:send-visits`](/cli/integration#command-integration-matomo-send-visits) sends stored visits from a selected date range. Before running it, set `MATOMO_BASE_URL` to the HTTPS endpoint, `MATOMO_SITE_ID` to your target site and `MATOMO_API_TOKEN` through the private environment. Supply them to the container when creating it or export them before running the standalone CLI. Replace the example dates with the range you want to send and review the prompt before confirming.
+
+::: code-group
+
+```sh [Docker]
+docker exec -it ziptwig /usr/local/bin/ziptwig --matomo-enabled=true integration:matomo:send-visits \
+  --since 2026-01-01T00:00:00Z --until 2026-01-31T23:59:59Z
+```
+
+```sh [Standalone]
+./ziptwig --matomo-enabled=true integration:matomo:send-visits \
+  --since 2026-01-01T00:00:00Z --until 2026-01-31T23:59:59Z
+```
+
+::::
+
+To send new visits, opt in separately with [both Matomo switches](/deploy/configuration#maintenance-commands). Avoid overlapping date ranges and visits already forwarded live: the command does not check whether a visit has already been sent.
 
 ## Publish to Redis or RabbitMQ
 

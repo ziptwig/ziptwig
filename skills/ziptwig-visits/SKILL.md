@@ -13,7 +13,7 @@ On native MySQL or MariaDB, verify the private `mysql://` or `mariadb://` `DATAB
 
 ## Choose the narrowest report
 
-Run `./ziptwig help short-url:visits` or substitute the relevant command. The following arguments go after `./ziptwig`:
+Run `docker exec ziptwig /usr/local/bin/ziptwig help short-url:visits` or `./ziptwig help short-url:visits` for standalone use. Replace `help short-url:visits` with the report you need:
 
 | Requested traffic | Command and scope |
 | --- | --- |
@@ -53,7 +53,13 @@ Never put authenticated URLs in `--redis-servers`. Omit the flag and inject `RED
 
 ## Protect exports
 
-Use a new file in an approved private directory. For example, in Bash or Zsh:
+Use a new file in an approved private directory. In Bash or Zsh, choose one command. With Docker, omit `-it` and redirect output on the host.
+
+```sh
+(umask 077; set -C; docker exec ziptwig /usr/local/bin/ziptwig short-url:visits --domain go.example.org --start-date 2026-03-01T00:00:00Z --format=csv article > article-visits.csv)
+```
+
+Standalone:
 
 ```sh
 (umask 077; set -C; ./ziptwig short-url:visits --domain go.example.org --start-date 2026-03-01T00:00:00Z --format=csv article > article-visits.csv)

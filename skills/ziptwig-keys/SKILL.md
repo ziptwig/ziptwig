@@ -20,13 +20,21 @@ For a deployment administrator, store `API_KEY` privately. Use at least 32 rando
 
 For an environment author, rotate the secret without changing the name: ownership follows that name. Never reassign it to someone else. Set `enabled` to `false` to revoke an array entry. Verify replacement access before retiring the last administrator.
 
-For a new managed administrator on a migrated native database, have the operator run `./ziptwig api-key:generate --name bootstrap-admin` privately after confirming the grant. The hidden `api-key:initial` command takes a secret as a positional argument and can silently skip creation when managed keys exist. Do not use it to provision or rotate real secrets.
+For a new managed administrator on a migrated native database, confirm the grant first. Have the operator privately run `docker exec ziptwig /usr/local/bin/ziptwig api-key:generate --name bootstrap-admin` or, for standalone use, `./ziptwig api-key:generate --name bootstrap-admin`. The hidden `api-key:initial` command takes a secret as a positional argument and can silently skip creation when managed keys exist. Do not use it to provision or rotate real secrets.
 
 ## Inspect and scope
 
-Run `./ziptwig api-key:list` to inspect managed key names, roles, status and expiry. `api-key:list --enabled-only` hides disabled keys but can include expired ones. Use `./ziptwig help api-key:generate` for syntax. Confirm the requested identity, permissions and expiry before issuing a key.
+Run `docker exec ziptwig /usr/local/bin/ziptwig api-key:list` or `./ziptwig api-key:list` to inspect managed key names, roles, status and expiry. `api-key:list --enabled-only` hides disabled keys but can include expired ones. Replace `api-key:list` with `help api-key:generate` for syntax. Confirm the requested identity, permissions and expiry before issuing a key.
 
-For a writer that manages only its own links and cannot see orphan visits, have the operator run this in a private terminal, outside the agent transcript:
+For a writer that manages only its own links and cannot see orphan visits, have the operator choose one command and run it in a private terminal, outside the agent transcript.
+
+Docker:
+
+```sh
+docker exec ziptwig /usr/local/bin/ziptwig api-key:generate --name report-writer --author-only --no-orphan-visits
+```
+
+Standalone:
 
 ```sh
 ./ziptwig api-key:generate --name report-writer --author-only --no-orphan-visits

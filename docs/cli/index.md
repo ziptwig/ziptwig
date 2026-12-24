@@ -4,27 +4,29 @@ description: Run ZipTwig management commands and look up their arguments, flags 
 
 # CLI reference
 
-The [official binary and Docker image](/guide/getting-started) include the same CLI. With no arguments, the executable **starts the HTTP server**. Use `list` to discover commands and `help` to inspect one of them:
+The [Docker image and standalone binary](/guide/getting-started) include the same CLI. With no arguments, ZipTwig **starts the HTTP server**. Use `list` to discover commands and `help` to inspect one of them:
 
 ::: code-group
-
-```sh [Standalone]
-./ziptwig list
-./ziptwig help short-url:create
-./ziptwig list --format=json
-```
 
 ```sh [Docker]
 docker exec ziptwig /usr/local/bin/ziptwig list
 docker exec ziptwig /usr/local/bin/ziptwig help short-url:create
-docker exec ziptwig /usr/local/bin/ziptwig list --format=json
+docker exec ziptwig /usr/local/bin/ziptwig list --short --format=json
+```
+
+```sh [Standalone]
+./ziptwig list
+./ziptwig help short-url:create
+./ziptwig list --short --format=json
 ```
 
 :::
 
-For interactive commands, use `docker exec -it`. From a source build, replace `./ziptwig` with `./dist/ziptwig`.
+The Docker examples use the running `ziptwig` container from [Getting started](/guide/getting-started#docker). Substitute your container name if it differs. Use `docker exec -it` for prompts, but omit `-it` when piping or redirecting output. The image has no shell or Bun CLI, so invoke `/usr/local/bin/ziptwig` directly. From a source build, replace `./ziptwig` with `./dist/ziptwig`.
 
-The reference pages are generated from the [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1) command catalog pinned by ZipTwig. The installed binary's `help` is the reference for that build's command syntax. `list --format=json` includes maintenance and internal commands that the normal listing hides.
+For `docker run` examples, set `image` to the [image you built or pulled](/guide/getting-started#docker), for example `image=ziptwig:local`.
+
+The reference pages are generated from the [Shlink 5.2.1](https://github.com/getshlink/shlink/releases/tag/v5.2.1) command catalog pinned by ZipTwig. Use the installed executable’s `help` to check the syntax for that build. `list short-url` lists one command group. `list --short --format=json` includes maintenance and internal commands that the default listing hides.
 
 ## Use an AI agent
 
@@ -42,72 +44,233 @@ Skills supply instructions, not a binary or credentials. Verify the target datab
 
 Put settings **before** the command. Keep command options after it. Use `--name value` or `--name=value`, with explicit `true` or `false` for switches. Omit the command to start the server.
 
-```sh
-./ziptwig --runtime-help
-./ziptwig --config "$HOME/ziptwig.json" --port 8788
-./ziptwig --config "$HOME/ziptwig.json" short-url:list --show-tags
+::: code-group
+
+```sh [Docker]
+docker exec ziptwig /usr/local/bin/ziptwig --runtime-help
+docker exec ziptwig /usr/local/bin/ziptwig \
+  --default-origin https://go.example.test short-url:list --show-tags
 ```
 
-Flags take precedence over exported variables, then the [private installer file](#interactive-setup), then built-in defaults. An explicit `--sqlite-path` selects SQLite even when a network database is configured. Keep passwords, API keys and credential-bearing URLs out of arguments: other processes can see them. The Shlink command catalog does not list these native flags.
+```sh [Standalone]
+./ziptwig --runtime-help
+./ziptwig --default-origin https://go.example.test short-url:list --show-tags
+```
+
+::::
+
+Flags take precedence over environment variables, then the [private installer file](#interactive-setup), then built-in defaults. An explicit `--sqlite-path` selects SQLite even when a network database is configured. Keep passwords, API keys and credential-bearing URLs out of arguments: other processes can see them. The Shlink command catalog does not list these native flags. For a permanent setting, update the server configuration and restart or recreate the server; a CLI invocation only changes its own process.
 
 ## Choose the database first
 
 The CLI opens **ZipTwig's own database directly**. It does not connect through the HTTP API, and it does not use HTTP key scopes. Give shell and database access only to trusted operators. Never point it at a Shlink database; use the [migration guide](/guide/migration) instead.
 
-- **SQLite:** Run in the same working directory as the server or pass `--sqlite-path` with the same absolute path. Without either an explicit path or `DATABASE_URL`, the CLI opens or creates `.local/ziptwig.sqlite` in the current directory.
-- **PostgreSQL:** Provision the database and [apply the schema](/deploy/#postgresql-migrations) first. Export the same `DATABASE_URL` as the application. For Lambda or Vercel deployments, run the CLI from a trusted host that can reach the PostgreSQL database.
-- **SQL Server:** [Apply the schema](/deploy/#sql-server-migrations) first. Use the same `mssql://` database as the native server for everyday commands. Supply `DATABASE_URL` through a private environment or protected environment file loaded by your process manager, never as an argument.
-- **MySQL or MariaDB:** [Apply the schema](/deploy/#mysql-and-mariadb-migrations) first. Use the same `mysql://` or `mariadb://` database as the native server and protect `DATABASE_URL` the same way.
-- **Docker Compose:** Run `docker compose exec app /usr/local/bin/ziptwig list`. For PostgreSQL use the same Compose files and project name that started the stack. The image contains the executable but no shell or Bun CLI.
-- **Cloudflare Workers and D1:** The standalone CLI cannot open a D1 binding. Use the [HTTP API](/api/) for supported remote operations and the [D1 tooling](/deploy/cloud#cloudflare-workers-and-d1) for schema changes. The HTTP API does not expose every management command.
+- **SQLite:** `docker exec` uses the image’s `/var/lib/ziptwig/ziptwig.sqlite` by default, on the mounted data volume. For standalone, run in the same working directory as the server or pass the same absolute `--sqlite-path`. Without an explicit path or `DATABASE_URL`, the standalone CLI opens or creates `.local/ziptwig.sqlite` in the current directory.
+- **PostgreSQL, SQL Server, MySQL or MariaDB:** Apply the [schema migrations](/deploy/#postgresql-migrations) first. Use the same database as the server. `docker exec` inherits the environment configured when the container was created, not variables exported later on the host. For standalone or a separate migration container, inject `DATABASE_URL` with a secret manager or protected environment file, never as an argument. For Lambda or Vercel deployments, run the CLI from a trusted host or container that can reach the PostgreSQL database.
+- **Docker Compose:** Run `docker compose exec app /usr/local/bin/ziptwig list` with the same project name and Compose files used to start the stack. For scripts and file exports, use `docker compose exec -T` to disable the default terminal.
+- **Cloudflare Workers and D1:** Neither the Docker CLI nor the standalone CLI can open a D1 binding. Use the [HTTP API](/api/) for supported remote operations and the [D1 tooling](/deploy/cloud#cloudflare-workers-and-d1) for schema changes. The HTTP API does not expose every management command.
 
-Match the server’s `--default-origin` and `--base-path` so displayed URLs and default-domain handling agree. The binary never reads `.env` automatically. See [Configuration](/deploy/configuration) for defaults.
+Match the server’s `DEFAULT_ORIGIN` and `BASE_PATH` so displayed URLs and default-domain handling agree. If you run a one-off Docker container with no server running, reuse the deployed image, database settings and SQLite volume or network connection; otherwise it may open an empty database. See [one-off container commands](/deploy/containers#run-cli-commands) and the [configuration reference](/deploy/configuration). ZipTwig does not read `.env` automatically.
 
 ## Commands by task
 
 | Task | Reference |
 | --- | --- |
 | Discover commands, format help or configure shell completion | [Console and global options](/cli/console) |
-| Generate, list, rename or revoke database-managed credentials | [API keys](/cli/api-key) |
-| Create, edit, resolve, import or delete links and redirect rules | [Short URLs](/cli/short-url) |
-| List domains or set fallback redirects | [Domains](/cli/domain) |
-| List, rename or delete tags | [Tags](/cli/tag) |
-| Export, geolocate or delete visit records | [Visits](/cli/visit) |
+| Generate, list, rename, disable or delete database-managed credentials | [API keys](/cli/api-key) |
+| Create, list, edit, resolve, import or delete links; manage redirect rules; report on or delete a link’s visits | [Short URLs](/cli/short-url) |
+| List domains, set fallback redirects or report on a domain’s visits | [Domains](/cli/domain) |
+| List, rename or delete tags; report on visits by tag | [Tags](/cli/tag) |
+| Report on orphan and non-orphan visits, delete orphan visits, download GeoLite2 or geolocate stored visits | [Visits](/cli/visit) |
 | Send historical visits to Matomo | [Integrations](/cli/integration) |
 | Initialize or migrate the database schema | [Database maintenance](/cli/db) |
-| Inspect supported Shlink environment variables locally | [Environment inspection](/cli/env-var) |
+| Inspect supported Shlink environment variables locally; output may contain secrets | [Environment inspection](/cli/env-var) |
 
-For scripts, use complete command names and `--no-interaction` (`-n`) where supported. This flag can skip confirmation for **destructive commands**; it is not a dry run. Prefer JSON for command discovery and CSV for visit reports rather than parsing tables. Commands that need answers, such as importing files or setting redirect rules, may require a terminal.
+For scripts, use complete command names and `--no-interaction` (`-n`) where supported. This flag can skip confirmation for **destructive commands**; it is not a dry run. Prefer JSON for command discovery and CSV for visit reports rather than parsing tables. Imports, the redirect-rule editor and domain fallback settings need interactive input.
+
+Use `api-key:generate` for a new database-managed key rather than passing a credential to `api-key:initial`. Keep generated keys and `env-var:read` output out of logs.
+
+### Create a link and edit its redirect rules
+
+This example creates the `article` short code in the default domain. If that code already exists, choose another code and use it in the following command.
+
+::: code-group
+
+```sh [Docker]
+docker exec ziptwig /usr/local/bin/ziptwig \
+  short-url:create https://example.org/article --custom-slug article --tag docs
+docker exec -it ziptwig /usr/local/bin/ziptwig short-url:manage-rules article
+```
+
+```sh [Standalone]
+./ziptwig short-url:create https://example.org/article --custom-slug article --tag docs
+./ziptwig short-url:manage-rules article
+```
+
+::::
+
+### Read and write files
+
+Docker commands read file paths **inside the container**. ZipTwig runs there as UID/GID `65532:65532`; make inputs readable and their directories traversable by that user. For working files the command must write, use a writable mount. Keep imports, configuration, backups and visit reports private.
+
+For a CSV import into a separate SQLite database, put `links.csv` in an `imports` directory. Docker mounts the directory read-only; use a fresh volume named `ziptwig-import-data`. For standalone, use a new `import-target.sqlite` file. At the prompt, enter `/imports/links.csv` for Docker or the absolute host path to `imports/links.csv` for standalone. See the [CSV format and other import sources](/cli/short-url#command-short-url-import) before importing.
+
+::: code-group
+
+```sh [Docker]
+docker run --rm -it \
+  --mount "type=bind,source=$PWD/imports,target=/imports,readonly" \
+  -v ziptwig-import-data:/var/lib/ziptwig \
+  "$image" short-url:import csv
+```
+
+```sh [Standalone]
+./ziptwig --sqlite-path "$PWD/import-target.sqlite" short-url:import csv
+```
+
+::::
+
+To export the `article` visits from your server’s database, run this in a private host directory with `article-visits.csv` unused. The host shell writes the redirected output, so Docker does not need an output mount or a terminal.
+
+::: code-group
+
+```sh [Docker]
+(umask 077; docker exec ziptwig /usr/local/bin/ziptwig \
+  short-url:visits article --format=csv > article-visits.csv)
+```
+
+```sh [Standalone]
+(umask 077; ./ziptwig short-url:visits article --format=csv > article-visits.csv)
+```
+
+::::
+
+### Enable shell completion
+
+Generate and load the script in your **host shell**. For Docker, define a host function named `ziptwig` that forwards calls to the running container without a terminal, so the script can fetch completion suggestions. For standalone, put the executable on your `PATH` as `ziptwig`.
+
+The Bash script requires `bash-completion` to be installed and loaded. Run:
+
+::: code-group
+
+```sh [Docker]
+ziptwig() { docker exec ziptwig /usr/local/bin/ziptwig "$@"; }
+ziptwig completion bash > "$HOME/.ziptwig-completion.bash" &&
+  source "$HOME/.ziptwig-completion.bash"
+```
+
+```sh [Standalone]
+ziptwig completion bash > "$HOME/.ziptwig-completion.bash" &&
+  source "$HOME/.ziptwig-completion.bash"
+```
+
+::::
+
+Type `ziptwig short-url:` and press Tab. The Docker function is for completion and non-interactive commands; use explicit `docker exec -it` for prompts. For Zsh, use the same function if needed, generate `completion zsh` and source the result after `compinit`.
+
+Fish needs a `ziptwig` executable on the host’s `PATH`, not a shell function. For Docker, create an executable `ziptwig` script with `#!/bin/sh` followed by `exec docker exec ziptwig /usr/local/bin/ziptwig "$@"` on its own line. Generate `completion fish` and source the result in Fish. Pass the shell name explicitly, especially in Docker. The scripts call the hidden `_complete` command; you don’t need to invoke it yourself.
 
 ## Native executable operations
 
-These are not part of the Shlink command catalog and do not appear in `list`.
+These operations are not part of the Shlink command catalog and do not appear in `list`. Run them through the same executable in Docker or standalone.
 
-| Invocation | Behavior |
+| Operation | Behavior |
 | --- | --- |
-| `./ziptwig` | [Start the standalone HTTP server](/deploy/#run-the-standalone-server). |
-| `./ziptwig health` | Check the local listener at `127.0.0.1` using `PORT` and `BASE_PATH`. Exits successfully only for a successful health response. |
-| `./ziptwig migrate:pg` | [Apply schema migrations](/deploy/#postgresql-migrations) to the PostgreSQL database selected by `DATABASE_URL`. This does not copy data. |
-| `./ziptwig migrate:mssql` | [Apply schema migrations](/deploy/#sql-server-migrations) to the SQL Server database selected by `DATABASE_URL`. This does not copy data. |
-| `./ziptwig migrate:mysql` | [Apply schema migrations](/deploy/#mysql-and-mariadb-migrations) to the MySQL or MariaDB database selected by `DATABASE_URL`. This does not copy data. |
-| `./ziptwig installer` | Show the native installation and configuration commands. |
+| No command | [Start the HTTP server](/guide/getting-started#start-a-local-server). Don’t run this via `docker exec` in an already running server container. |
+| `health` | Check the local listener at `127.0.0.1` using `PORT` and `BASE_PATH`. Exits successfully only for a successful health response. Run it in the server container for Docker. |
+| `migrate:pg` | [Apply schema migrations](/deploy/#postgresql-migrations) to the PostgreSQL database selected by `DATABASE_URL`. |
+| `migrate:mssql` | [Apply schema migrations](/deploy/#sql-server-migrations) to the SQL Server database selected by `DATABASE_URL`. |
+| `migrate:mysql` | [Apply schema migrations](/deploy/#mysql-and-mariadb-migrations) to the MySQL or MariaDB database selected by `DATABASE_URL`. |
+| `installer` | Show the native installation and configuration subcommands. |
+
+::: code-group
+
+```sh [Docker]
+docker exec ziptwig /usr/local/bin/ziptwig health
+docker exec ziptwig /usr/local/bin/ziptwig installer
+```
+
+```sh [Standalone]
+./ziptwig health
+./ziptwig installer
+```
+
+::::
+
+Migrations update the schema; they don’t copy records or provision the database server. Use a migration role, not the running app’s credentials. For example, prepare PostgreSQL before starting or upgrading the server:
+
+::: code-group
+
+```sh [Docker]
+docker run --rm --env-file "$HOME/.config/ziptwig/migration.env" \
+  "$image" migrate:pg
+```
+
+```sh [Standalone]
+./ziptwig migrate:pg
+```
+
+::::
+
+Use the image version you intend to deploy and a network that can reach the database. Put `DATABASE_URL` in the private Docker environment file or inject it into the standalone process environment. Substitute `migrate:mssql` or `migrate:mysql` and the matching database configuration for those engines. The bundled PostgreSQL Compose stack runs its own [migration service](/deploy/containers#docker-compose).
 
 ### Interactive setup
 
 The installer supports SQLite and PostgreSQL only. Use `migrate:mssql` for SQL Server or `migrate:mysql` for MySQL and MariaDB.
 
-Choose a new file in a private directory outside the web root and source tree. The wizard asks for the public origin, SQLite file or PostgreSQL connection, tracking preference and time zone. For PostgreSQL, provision an empty database and export `DATABASE_URL` securely before starting. The wizard never asks you to paste secrets into a visible prompt.
+For a fresh SQLite setup, use a new Docker volume named `ziptwig-wizard-data` and an unused container name and host port, or a new private host directory for standalone. The wizard asks for the public origin, database, visit tracking preference and time zone. For these local examples, use `http://127.0.0.1:8787` as the origin and choose `sqlite`. At the SQLite file prompt, use `/var/lib/ziptwig/ziptwig.sqlite` for Docker (the image’s default) or `$HOME/.ziptwig/ziptwig.sqlite` with `$HOME` expanded to your actual home path for standalone.
 
-```sh
-./ziptwig --config "$HOME/ziptwig.json" installer install
-./ziptwig --config "$HOME/ziptwig.json"
+::: code-group
+
+```sh [Docker]
+docker run --rm -it -v ziptwig-wizard-data:/var/lib/ziptwig "$image" \
+  --config /var/lib/ziptwig/config.json installer install
 ```
 
-After confirmation, the installer initializes the schema and writes a private JSON file (mode `0600`). It contains a generated administrator `API_KEY` and, for PostgreSQL, the connection string. Protect the file and its backups. Pass the same `--config` path to the server and CLI. `ZIPTWIG_CONFIG` remains available for automated deployments. The binary never searches for this file. Exported variables take precedence, including `DATABASE_URL` over a saved SQLite path.
+```sh [Standalone]
+mkdir -m 700 "$HOME/.ziptwig"
+./ziptwig --config "$HOME/.ziptwig/config.json" installer install
+```
 
-- `installer update` imports a previous ZipTwig JSON file, not a PHP configuration. It preserves the key and database location. It does not copy data.
-- `installer set-option` lists editable names. To change a secret, export the variable first and select its name. Restart the server after saving.
+::::
+
+After you confirm, the installer initializes the schema and writes a private JSON file (mode `0600`) containing a generated administrator `API_KEY`. If you choose PostgreSQL instead, provision an empty database and securely supply `DATABASE_URL` to the process before running the wizard (for Docker, use a private `--env-file`); the file then also contains the connection string. Never paste secrets into command arguments. Protect the file, its volume and any backups.
+
+Once the wizard reports that it saved the configuration, start the server with the same file and, in Docker, the same volume:
+
+::: code-group
+
+```sh [Docker]
+docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
+  -v ziptwig-wizard-data:/var/lib/ziptwig \
+  -e ZIPTWIG_CONFIG=/var/lib/ziptwig/config.json "$image"
+```
+
+```sh [Standalone]
+./ziptwig --config "$HOME/.ziptwig/config.json"
+```
+
+::::
+
+ZipTwig does not search for the file. Set `ZIPTWIG_CONFIG` as in the Docker example or pass `--config` to the server and each CLI invocation. Environment variables override saved settings, including `DATABASE_URL` over a saved SQLite path. Clear any old environment overrides before starting the new setup.
+
+- `installer update` imports a previous private ZipTwig JSON file, not a PHP configuration. It preserves the key and database location in that file and does not copy data. For Docker, supply a path inside the container.
+- `installer set-option` lists editable names. To change a secret, supply the variable privately in the installer process environment and select its name; don’t type the value at a prompt. Restart the server after saving. Remove or update any environment override for that setting.
 - `installer init` initializes or migrates storage from environment variables or the selected file without a terminal. Add `--skip-download-geolite` to omit the configured download. Add `--initial-api-key` only when you want a **new** database-managed administrator key printed once. Keep that output out of logs.
+
+For example, to open the option editor for the SQLite setup above:
+
+::: code-group
+
+```sh [Docker]
+docker exec -it ziptwig /usr/local/bin/ziptwig installer set-option
+```
+
+```sh [Standalone]
+./ziptwig --config "$HOME/.ziptwig/config.json" installer set-option
+```
+
+::::
 
 ::: details Command catalog license
 <<< ../../contract/CLI-LICENSE{text}

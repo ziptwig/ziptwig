@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ziptwig.org/">Website and docs</a> ·
+  <a href="https://ziptwig.github.io/">Website and docs</a> ·
   <a href="docs/guide/getting-started.md">Getting started</a> ·
   <a href="https://github.com/ziptwig/ziptwig/releases">Downloads and changelog</a> ·
   <a href="docs/api/index.md">REST API</a> ·
@@ -27,7 +27,7 @@ The server and CLI ship in one executable. Start with SQLite on a single host, u
 
 ## Install ZipTwig
 
-Choose **Docker** or the **standalone executable**. Neither requires Bun or a source checkout. You can also [build from source](docs/deploy/index.md#build-from-source).
+Start with **Docker**. You can build the image from this checkout without installing Bun. If you prefer to run ZipTwig without a container, use the **standalone executable** instead.
 
 For this local example, open Bash or Zsh and generate an administrator key. Save it somewhere private and reuse it when you restart the server.
 
@@ -38,19 +38,22 @@ export DEFAULT_ORIGIN=http://127.0.0.1:8787
 
 ### Docker
 
-The [ZipTwig container image](https://github.com/ziptwig/ziptwig/pkgs/container/ziptwig) supports Linux on AMD64 and ARM64.
+From the repository root, build the Linux image and start the server:
 
 ```sh
+docker build -t ziptwig:local .
 docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
   -e API_KEY -e DEFAULT_ORIGIN -v ziptwig-data:/var/lib/ziptwig \
-  ghcr.io/ziptwig/ziptwig:latest
+  ziptwig:local
 ```
 
-The named volume keeps your links when you replace the container. For production, pin a release tag. See [Docker Compose, PostgreSQL and Podman](docs/deploy/containers.md) for other setups.
+The named volume keeps your links when you replace the container. If you have access to a [published image](https://github.com/ziptwig/ziptwig/pkgs/container/ziptwig), skip the build and replace `ziptwig:local` with the versioned image reference. See [Docker Compose, PostgreSQL and Podman](docs/deploy/containers.md) for other setups.
 
 ### Standalone executable
 
-Download the archive for your platform and `SHA256SUMS` from the [same release](https://github.com/ziptwig/ziptwig/releases). Choose Linux with glibc or macOS, then AMD64 or ARM64. [Verify the checksum](docs/guide/getting-started.md#standalone-binary) before extracting the archive in an empty directory.
+To [build from source](docs/deploy/index.md#build-from-source), run `bun install --frozen-lockfile` and `bun run build`, then use `./dist/ziptwig` instead of `./ziptwig` and skip extraction.
+
+If using a release, download the archive for your platform and `SHA256SUMS` from the [same release](https://github.com/ziptwig/ziptwig/releases). Choose Linux with glibc or macOS, then AMD64 or ARM64. [Verify the checksum](docs/guide/getting-started.md#standalone-binary) before extracting the archive in an empty directory.
 
 ```sh
 tar -xzf ziptwig-*.tar.gz
@@ -76,17 +79,17 @@ Expect `302 Found` and `Location: https://example.org/article`. That last reques
 
 ### Use the CLI
 
-The CLI opens the database directly with administrator access. Run it in the server's working directory or inside its container:
+The CLI opens the database directly with administrator access. Run **one** of these commands, depending on how you started the server:
 
 ```sh
-# Standalone
-./ziptwig --default-origin "$DEFAULT_ORIGIN" short-url:resolve article
-
 # Docker
 docker exec ziptwig /usr/local/bin/ziptwig short-url:resolve article
+
+# Standalone
+./ziptwig --default-origin "$DEFAULT_ORIGIN" short-url:resolve article
 ```
 
-Use `list` to discover commands and `help short-url:create` to inspect options. Stop the example with `kill "$ziptwig_pid"` or `docker stop ziptwig`, respectively.
+Use `list` to discover commands and `help short-url:create` to inspect options. Stop the Docker container with `docker stop ziptwig` or the standalone server with `kill "$ziptwig_pid"`.
 
 ### Use ZipTwig with an AI agent
 

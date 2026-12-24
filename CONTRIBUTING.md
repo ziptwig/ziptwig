@@ -14,9 +14,11 @@ bun run build
 bun run check
 ```
 
-The build produces `dist/ziptwig` and `dist/worker.js`. Follow [Getting started](docs/guide/getting-started.md) with `./dist/ziptwig`, or run `bun run dev` with the same environment for hot reload. Keep credentials and test databases out of Git.
+To try your changes in Docker, follow the [Docker quick start](docs/guide/getting-started.md#docker) from the repository root. For the standalone steps, use `./dist/ziptwig` from `bun run build`, which also produces `dist/worker.js`. For hot reload, run `bun run dev` with the same environment. Keep credentials and test databases out of Git.
 
 Run `bun run docs:dev` for the searchable VitePress site. Use `bun run docs:build` to check links and `bun run docs:preview` to review the static build. Serve `docs/.vitepress/dist/` at the site root. The build does not publish it.
+
+The [documentation workflow](.github/workflows/pages.yml) publishes the generated site to [GitHub Pages](https://ziptwig.github.io/) when a push to `main` changes a site input. If you add a build input outside `docs/`, include it in the workflow’s path filters.
 
 ## Plan a feature
 

@@ -13,7 +13,7 @@ const heart = await renderToString(h(Heart, { size: 15, fill: 'currentColor', 'a
 
 export default defineConfig({
   title: 'ZipTwig',
-  description: 'Self-host short links on your domain with a Shlink-compatible HTTP API. Run the standalone binary, Docker image or Cloudflare Worker.',
+  description: 'Self-host short links on your domain with a Shlink-compatible HTTP API. Start with Docker, run the standalone binary or deploy to Cloudflare Workers.',
   lang: 'en-US',
   cleanUrls: true,
   sitemap: { hostname: 'https://ziptwig.org' },

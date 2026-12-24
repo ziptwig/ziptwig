@@ -4,7 +4,7 @@ description: Operate ZipTwig with Docker Compose or Podman and keep its database
 
 # Containers
 
-The [Docker quick start](/guide/getting-started#docker) runs the official Linux image without a checkout. Choose the versioned GHCR image from the GitHub Release. Pin its digest for repeatable deployments. The `latest` tag moves with each release.
+The [Docker quick start](/guide/getting-started#docker) sets `image` to a local build or a published Linux image. For repeatable deployments, pin the image digest rather than relying on the moving `latest` tag.
 
 ## Run CLI commands
 

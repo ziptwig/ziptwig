@@ -4,9 +4,7 @@ description: Run ZipTwig locally with SQLite, create a short URL and verify the 
 
 # Getting started
 
-Choose **Docker** or the **standalone binary**. Both include the server and the CLI. You don’t need Bun or a source checkout.
-
-Get the [standalone archives and checksums from GitHub Releases](https://github.com/ziptwig/ziptwig/releases) or the [container image from GitHub Container Registry](https://github.com/ziptwig/ziptwig/pkgs/container/ziptwig). You can also [build from source](/deploy/#build-from-source).
+Start with **Docker** or use the **standalone binary**. Both include the server and CLI. You can build the Docker image from a ZipTwig checkout without installing Bun. If you have access to a published image or release archive, you don’t need a checkout.
 
 Use one Bash or Zsh session with [curl 7.82 or newer](https://curl.se/docs/manpage.html#--json). The examples create a local SQLite database. If you already have a server, set `DEFAULT_ORIGIN` and `API_KEY` for that installation and [skip to link creation](#create-a-short-link).
 
@@ -21,11 +19,18 @@ export DEFAULT_ORIGIN=http://127.0.0.1:8787
 
 ### Docker
 
-The image supports Linux on AMD64 and ARM64. Use `latest` for this walkthrough, or replace it with an exact release tag.
+Start Docker. From the root of your ZipTwig checkout, build the image:
 
 ```sh
-image=ghcr.io/ziptwig/ziptwig:latest
-docker pull "$image"
+image=ziptwig:local
+docker build -t "$image" .
+```
+
+If you have access to a [published image](https://github.com/ziptwig/ziptwig/pkgs/container/ziptwig), skip the build and set `image` to its full reference instead, for example `image=ghcr.io/ziptwig/ziptwig:latest`. Pin a version for production.
+
+Start the server:
+
+```sh
 docker run -d --name ziptwig -p 127.0.0.1:8787:8080 \
   -e API_KEY -e DEFAULT_ORIGIN -v ziptwig-data:/var/lib/ziptwig "$image"
 ```
@@ -34,7 +39,9 @@ The named volume keeps your links when you replace the container. Continue to [c
 
 ### Standalone binary
 
-Download `SHA256SUMS` and **one** archive from the same release into an empty directory. Use `uname -sm` to choose:
+If you [build from source](/deploy/#build-from-source), skip the download and extraction steps. Use `./dist/ziptwig` in place of `./ziptwig` throughout this guide.
+
+For a prebuilt binary, download `SHA256SUMS` and **one** archive from the [same release](https://github.com/ziptwig/ziptwig/releases) into an empty directory. Use `uname -sm` to choose:
 
 | System | Archive |
 | --- | --- |
@@ -58,6 +65,11 @@ Continue only if your archive shows `OK`. Mac builds aren’t notarized. If loca
 
 ```sh
 tar -xzf "$archive"
+```
+
+Start the server:
+
+```sh
 ./ziptwig --default-origin "$DEFAULT_ORIGIN" &
 ziptwig_pid=$!
 ```
@@ -127,7 +139,7 @@ Keep the server running to [edit a link and add rules](/guide/links) or [filter 
 
 ## Inspect the link with the CLI
 
-Run the command for your installation. Expect `article` and its `docs` tag. The [CLI](/cli/) opens the database directly, so use the running container or the directory where you started the binary.
+Expect `article` and its `docs` tag. The [CLI](/cli/) opens the database directly. In Docker, run it inside the `ziptwig` container. With the standalone binary, run it from the directory where you started the server.
 
 ::: code-group
 

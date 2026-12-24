@@ -94,6 +94,20 @@ curl -X PATCH "$api/domains/redirects" \
 curl -I "$DEFAULT_ORIGIN/not-a-real-code"
 ```
 
-Use your deployment's actual hostname and non-default port in `domain`. The second request should show `Location: https://example.org/help` if the short code does not exist. Omitted fields keep their current values; send `null` to remove a domain override. The [CLI editor](/cli/domain#command-domain-redirects) can also set these redirects. To keep the default host unchanged, test on a separate hostname configured for your instance instead.
+Use your deployment’s actual hostname and non-default port in `domain`. The second request should show `Location: https://example.org/help` if the short code does not exist. Omitted fields keep their current values; send `null` to remove a domain override. To keep the default host unchanged, test on a separate hostname configured for your instance instead.
+
+Alternatively, open the interactive [CLI editor](/cli/domain#command-domain-redirects) for the disposable domain. Supply the hostname and port, not a URL.
+
+::: code-group
+
+```sh [Docker]
+docker exec -it ziptwig /usr/local/bin/ziptwig domain:redirects 127.0.0.1:8787
+```
+
+```sh [Standalone]
+./ziptwig domain:redirects 127.0.0.1:8787
+```
+
+::::
 
 Use `{DOMAIN}` for the visited host and `{ORIGINAL_PATH}` for the visited path in a fallback destination’s path or query. For example, `https://example.org/help?from={ORIGINAL_PATH}` includes the requested path as a URL-encoded query value. ZipTwig does not substitute placeholders in the destination hostname.
