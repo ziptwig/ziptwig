@@ -4,7 +4,7 @@
 
 ## User scenarios and testing
 
-### US1 — Operate the same records as HTTP (P1)
+### US1: Operate the same records as HTTP (P1)
 
 As an operator, I want to manage links, keys and imports with the installed server executable so that I do not have to run a second service.
 
@@ -14,7 +14,7 @@ As an operator, I want to manage links, keys and imports with the installed serv
 4. **Import short URLs** (FR-001): When an operator imports a quoted CSV or a paginated Shlink export with visits, the destination, metadata and associated history can be read from the same installation.
 5. **Opt in to a Shlink cutover** (FR-001): When an operator explicitly selects domain redirects, API keys or link ownership during a Shlink import, ZipTwig preserves selected redirects and credential restrictions, rejects conflicting credentials and never assigns ownership to an unrelated link; ordinary imports retain the original prompts and do not read a source database.
 
-### US2 — Upgrade and identify an installation (P2)
+### US2: Upgrade and identify an installation (P2)
 
 As an operator, I want to preserve my data during an upgrade and distinguish my installed ZipTwig version from the supported Shlink version.
 
@@ -23,7 +23,7 @@ As an operator, I want to preserve my data during an upgrade and distinguish my 
 3. **Read metadata** (FR-003): When a client reads health or a problem response, the site is https://ziptwig.org and health distinguishes the package release from Shlink 5.2.1.
 4. **Look up a problem type** (FR-003): When a client follows a ZipTwig problem type URL, the documentation site provides the status, cause and corrective action at that path.
 
-### US3 — Change one adapter in isolation (P2)
+### US3: Change one adapter in isolation (P2)
 
 As a contributor, I want to run a single test level without loading unrelated services or moving runtime dependencies into business rules.
 
@@ -31,10 +31,10 @@ As a contributor, I want to run a single test level without loading unrelated se
 
 ## Functional requirements
 
-- **FR-001 — Shlink console compatibility.** The Bun executable must support the Shlink 5.2.1 console commands, arguments, prompts, output and exit statuses using the installation's data.
-- **FR-002 — Migration continuity.** Drizzle must apply migrations on SQLite, D1 and PostgreSQL without requiring Wrangler.
-- **FR-003 — ZipTwig identity.** HTTP responses must identify ZipTwig independently of the supported Shlink release.
-- **FR-004 — Independent layers.** Domain and application code must remain independent of controllers, database drivers and host runtimes. Production code must not import test tooling.
+- **FR-001: Shlink console compatibility.** The Bun executable must support the Shlink 5.2.1 console commands, arguments, prompts, output and exit statuses using the installation's data.
+- **FR-002: Migration continuity.** Drizzle must apply migrations on SQLite, D1 and PostgreSQL without requiring Wrangler.
+- **FR-003: ZipTwig identity.** HTTP responses must identify ZipTwig independently of the supported Shlink release.
+- **FR-004: Independent layers.** Domain and application code must remain independent of controllers, database drivers and host runtimes. Production code must not import test tooling.
 
 ## Success criteria
 

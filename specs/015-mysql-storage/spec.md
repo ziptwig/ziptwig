@@ -4,11 +4,11 @@
 
 ## User scenarios and testing
 
-### US1 — Install and recover (P1)
+### US1: Install and recover (P1)
 
 An operator with a dedicated MySQL 8.4 or MariaDB 11.8 database can migrate it with the standalone binary, create a managed key using the CLI and start the server without an environment key. An absent or mismatched database URL must fail the migration, not create SQLite storage. Replaying a migration after restart must preserve links, credentials and visits.
 
-### US2 — Share links and analytics (P1)
+### US2: Share links and analytics (P1)
 
 Writers using separate connections can reuse a matching link, but cannot take another author's link. Duplicate custom slugs conflict only on the same domain. With one tracked visit left, exactly one concurrent visitor gets the destination. Reports and deletions reflect the same stored visit. Link edits, rules, tags, domains and imports remain available through their existing interfaces.
 

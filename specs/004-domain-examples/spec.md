@@ -4,7 +4,7 @@
 
 ## User scenarios and testing
 
-### US1 — Explore domain examples (P1)
+### US1: Explore domain examples (P1)
 
 As a reader, I want to see what a short link could look like on my domain without submitting a destination or credentials.
 
@@ -13,7 +13,7 @@ As a reader, I want to see what a short link could look like on my domain withou
 
 ## Functional requirements
 
-- **FR-001 — Example domain ticket.** The homepage must illustrate fictional short domains without connecting to a shortening service or collecting credentials.
+- **FR-001: Example domain ticket.** The homepage must illustrate fictional short domains without connecting to a shortening service or collecting credentials.
 
 ## Success criteria
 

@@ -4,7 +4,7 @@
 
 ## User scenarios and testing
 
-### US1 — Install a tested build (P1)
+### US1: Install a tested build (P1)
 
 As an operator, I want one verified download or image containing the server and management commands so that I can create and inspect links without a build toolchain.
 
@@ -14,7 +14,7 @@ As an operator, I want one verified download or image containing the server and 
 
 ## Functional requirements
 
-- **FR-001 — Downloadable server and CLI.** ZipTwig must distribute a single server and CLI executable per supported platform, with checksums, and publish its tested Linux images through GHCR.
+- **FR-001: Downloadable server and CLI.** ZipTwig must distribute a single server and CLI executable per supported platform, with checksums, and publish its tested Linux images through GHCR.
 
 ## Success criteria
 

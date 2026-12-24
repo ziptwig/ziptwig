@@ -4,7 +4,7 @@
 
 ## User scenarios and testing
 
-### US1 — Manage links and measure traffic (P1)
+### US1: Manage links and measure traffic (P1)
 
 As a Shlink client developer, I want to use my existing requests to manage links and inspect visits without changing how I handle responses or errors.
 
@@ -17,7 +17,7 @@ As a Shlink client developer, I want to use my existing requests to manage links
 7. **Matching rule** (FR-004): When one rule matches and its target has a query string, the response uses that target and applies the configured forwarding policy.
 8. **Removing visits** (FR-005): When a client deletes the visits for a short URL, the deletion count and subsequent reports reflect the change without removing unrelated traffic.
 
-### US2 — Choose a durable runtime (P2)
+### US2: Choose a durable runtime (P2)
 
 As an operator, I want to run the same service on Workers with D1 or on Bun with persistent storage, without losing links or visits on restart.
 
@@ -35,7 +35,7 @@ As an operator, I want to run the same service on Workers with D1 or on Bun with
 12. **Native platform selection** (FR-008): When CI builds each supported Linux architecture, the matching native runner builds the HTTP and Lambda images, and the HTTP image passes a health check before publication.
 13. **Portable minimal runtime** (FR-008): When an operator builds the same Dockerfile with Docker or Podman, the HTTP image runs as a non-root user without a shell, package manager or standalone Bun CLI, and can write SQLite data on a named volume.
 
-### US3 — Configure a deployment safely (P2)
+### US3: Configure a deployment safely (P2)
 
 As an administrator, I want to control who can read or change data, how requests are routed and which visitor details are recorded.
 
@@ -58,7 +58,7 @@ As an administrator, I want to control who can read or change data, how requests
 17. **Browser requests and local time** (FR-011): When deployments specify CORS origins, credentials, preflight lifetime and a timezone, only permitted origins receive credentialed access, and dates and reports use the configured calendar without changing stored instants.
 18. **Separate Mercure endpoints** (FR-011): When the administrator configures a private publishing hub and a topic subset, only enabled topics are published, subscribers see only the public hub, and restricted keys cannot subscribe to wildcard events.
 
-### US4 — Verify compatibility (P2)
+### US4: Verify compatibility (P2)
 
 As a maintainer, I want to reproduce differences against Shlink 5.2.1 and distinguish them from deliberate safety policies and gaps in test coverage.
 
@@ -80,7 +80,7 @@ As a maintainer, I want to reproduce differences against Shlink 5.2.1 and distin
 16. **Extended comparisons** (FR-016): When tests exercise dates, headers, database profiles, configuration pairs, geographic metadata and supported clients, tests distinguish observed results from policy exceptions and count only shared response targets, including the explicit health statuses 200 and 503.
 17. **Reproducible failure** (FR-016): When a generated request differs from the reference, verification fails and reports a reproducible case without exposing secrets or applying trial writes to shared data.
 
-### US5 — Find installation and API guidance (P2)
+### US5: Find installation and API guidance (P2)
 
 As an operator, I want to look up an operation or choose a deployment without sending any data to a live shortening service.
 
@@ -89,23 +89,23 @@ As an operator, I want to look up an operation or choose a deployment without se
 
 ## Functional requirements
 
-- **FR-001 — Wire compatibility.** ZipTwig must expose all methods and paths in `contract/open-api-spec.json` for Shlink 5.2.1, preserving request fields, error types, response shapes and status codes. The release's behavior resolves ambiguities. A passing route inventory alone must not count as proof of behavioral equivalence.
-- **FR-002 — Access and error handling.** The service must require X-Api-Key except on public requests and the single-step API, which takes apiKey in the query. It must distinguish missing and invalid credentials and support browser preflight.
-- **FR-003 — Link lifecycle.** Clients must be able to create, shorten in one step, retrieve, filter, sort, paginate, edit and delete links. The service must enforce slug uniqueness within each domain and preserve tags, metadata and rule indicators.
-- **FR-004 — Public routing and tracking.** The service must apply validity windows, visit limits, ordered conditional destinations, query forwarding, tracking preferences and domain redirects. It must serve tracking pixels and robots directives.
-- **FR-005 — Reporting and administration.** The service must list, rename and delete tags, report tag statistics, manage domain redirects and provide global, domain, tag, link, orphan and non-orphan visit reports with the documented filters and deletion operations.
-- **FR-006 — Serverless operation.** The service must run entirely on Workers and D1 or independently on Bun with PostgreSQL. Secrets must remain outside source control, and migration and verification commands must work against isolated local storage.
-- **FR-007 — Portable responses and storage.** All database adapters must preserve the HTTP contract, domain identity, visit privacy and transaction boundaries.
-- **FR-008 — Standalone Bun distribution.** Standalone and container deployments must use a stable, self-contained `bun build --compile` executable with the runtime embedded. Experimental compiler modes must not be used. Workers must retain the V8 module, and managed Bun functions must use their provider runtime.
-- **FR-009 — Configured server behavior.** The API must honor named credentials and their restrictions, optional title resolution and visit metadata, and preserve Shlink's validation and rule semantics for supported inputs.
-- **FR-010 — Safe compatibility at input boundaries.** ZipTwig must match the pinned server for unambiguous date, authority, rule and metadata inputs while preserving its privacy and security controls.
-- **FR-011 — Configurable compatibility profiles.** The service must support configured deployments without weakening scoped authorization, outbound trust, request bounds or atomic visit limits.
-- **FR-012 — TypeScript sources.** All maintained application, script and test sources must be strict TypeScript. Use inferred types where possible, validate external data at the boundary, and keep HTTP, database and provider dependencies outside the domain and application layers.
-- **FR-013 — Reproducible compatibility evidence.** Verification must distinguish matched behavior, unobserved contract cases and deliberate policy differences. It must fail on unexplained differences without changing production trust boundaries.
-- **FR-014 — Reproducible reference tests.** The test runner must report each external comparison separately. No production authorization, resource limit or network policy may be relaxed for verification.
-- **FR-015 — Evidence by database and profile.** Tests must distinguish stock behavior, aligned configurations, documented exceptions and untested environments.
-- **FR-016 — Extended client and deployment evidence.** Tests must exercise independent clients, multiple seeds and interacting settings without disclosing credentials or weakening authorization.
-- **FR-017 — Public website and documentation.** The project must build a static VitePress site independently of the service and without deployment credentials.
+- **FR-001: Wire compatibility.** ZipTwig must expose all methods and paths in `contract/open-api-spec.json` for Shlink 5.2.1, preserving request fields, error types, response shapes and status codes. The release's behavior resolves ambiguities. A passing route inventory alone must not count as proof of behavioral equivalence.
+- **FR-002: Access and error handling.** The service must require X-Api-Key except on public requests and the single-step API, which takes apiKey in the query. It must distinguish missing and invalid credentials and support browser preflight.
+- **FR-003: Link lifecycle.** Clients must be able to create, shorten in one step, retrieve, filter, sort, paginate, edit and delete links. The service must enforce slug uniqueness within each domain and preserve tags, metadata and rule indicators.
+- **FR-004: Public routing and tracking.** The service must apply validity windows, visit limits, ordered conditional destinations, query forwarding, tracking preferences and domain redirects. It must serve tracking pixels and robots directives.
+- **FR-005: Reporting and administration.** The service must list, rename and delete tags, report tag statistics, manage domain redirects and provide global, domain, tag, link, orphan and non-orphan visit reports with the documented filters and deletion operations.
+- **FR-006: Serverless operation.** The service must run entirely on Workers and D1 or independently on Bun with PostgreSQL. Secrets must remain outside source control, and migration and verification commands must work against isolated local storage.
+- **FR-007: Portable responses and storage.** All database adapters must preserve the HTTP contract, domain identity, visit privacy and transaction boundaries.
+- **FR-008: Standalone Bun distribution.** Standalone and container deployments must use a stable, self-contained `bun build --compile` executable with the runtime embedded. Experimental compiler modes must not be used. Workers must retain the V8 module, and managed Bun functions must use their provider runtime.
+- **FR-009: Configured server behavior.** The API must honor named credentials and their restrictions, optional title resolution and visit metadata, and preserve Shlink's validation and rule semantics for supported inputs.
+- **FR-010: Safe compatibility at input boundaries.** ZipTwig must match the pinned server for unambiguous date, authority, rule and metadata inputs while preserving its privacy and security controls.
+- **FR-011: Configurable compatibility profiles.** The service must support configured deployments without weakening scoped authorization, outbound trust, request bounds or atomic visit limits.
+- **FR-012: TypeScript sources.** All maintained application, script and test sources must be strict TypeScript. Use inferred types where possible, validate external data at the boundary, and keep HTTP, database and provider dependencies outside the domain and application layers.
+- **FR-013: Reproducible compatibility evidence.** Verification must distinguish matched behavior, unobserved contract cases and deliberate policy differences. It must fail on unexplained differences without changing production trust boundaries.
+- **FR-014: Reproducible reference tests.** The test runner must report each external comparison separately. No production authorization, resource limit or network policy may be relaxed for verification.
+- **FR-015: Evidence by database and profile.** Tests must distinguish stock behavior, aligned configurations, documented exceptions and untested environments.
+- **FR-016: Extended client and deployment evidence.** Tests must exercise independent clients, multiple seeds and interacting settings without disclosing credentials or weakening authorization.
+- **FR-017: Public website and documentation.** The project must build a static VitePress site independently of the service and without deployment credentials.
 
 ## Success criteria
 

@@ -4,11 +4,11 @@
 
 ## User scenarios and testing
 
-### US1 — Begin a feature from a user need (P1)
+### US1: Begin a feature from a user need (P1)
 
 As a contributor, I want to describe a new capability before choosing its implementation. Given a fresh checkout on `feat/custom-alias`, when I start a specification for custom aliases, I get a numbered feature directory. My branch stays unchanged. I can record success and failure scenarios, plan the work and break it into verifiable tasks.
 
-### US2 — Review an implementation (P2)
+### US2: Review an implementation (P2)
 
 As a reviewer, I want to see the requirements, design and task list together. Given a feature missing its task list, when checks run, they identify the missing artifact and fail. Once all required artifacts exist, the check passes without modifying the contributor's current feature selection.
 

@@ -2,7 +2,7 @@
 
 ## User scenarios and testing
 
-### US1 — Share repeatable public reads
+### US1: Share repeatable public reads
 
 As an operator of a persistent Bun server, I want replicas to reuse the expensive public crawlable-code query on repeated requests to `robots.txt` without making Redis the source of truth.
 
@@ -10,7 +10,7 @@ As an operator of a persistent Bun server, I want replicas to reuse the expensiv
 2. Given a warm cache, when a link is created, deleted or its crawlable status changes, a subsequent request reflects the committed change even if another replica or the native CLI made it. Unrelated link edits and visits do not invalidate the cache.
 3. Given deployments using the same cache, when they use different namespaces or independent databases, neither uses the other's results. A restored database can reuse an entry only for the same catalog state.
 
-### US2 — Keep serving through cache failures
+### US2: Keep serving through cache failures
 
 As an operator, I want requests to continue reading directly from the database when Redis is disabled, unreachable, slow or returns unreadable data.
 
