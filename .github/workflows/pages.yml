@@ -44,10 +44,11 @@ jobs:
           unzip -q bun.zip
           echo "$RUNNER_TEMP/bun-linux-x64-baseline" >> "$GITHUB_PATH"
       - name: Build the public site
+        env:
+          ZIPTWIG_DOCS_ORIGIN: ${{ vars.ZIPTWIG_DOCS_ORIGIN }}
         run: |
           bun install --frozen-lockfile
           bun run docs:build --outDir "$RUNNER_TEMP/site"
-          sed -i 's|<loc>https://ziptwig\.org/|<loc>https://ziptwig.github.io/|g' "$RUNNER_TEMP/site/sitemap.xml"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
@@ -69,7 +70,10 @@ jobs:
           PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
         run: |
           test -s site/index.html
-          grep -q '<loc>https://ziptwig.github.io/' site/sitemap.xml
+          test -s site/sitemap.xml
+          test -s site/robots.txt
+          test -s site/llms.txt
+          test -s site/llms-full.txt
           umask 077
           key="$RUNNER_TEMP/pages-key"
           trap 'rm -f "$key"' EXIT

@@ -15,7 +15,7 @@ description: Authenticate to the ZipTwig HTTP API, choose an endpoint and interp
 
 Set `DEFAULT_ORIGIN` to the scheme and host, including the port if needed. Put any mount path in `BASE_PATH`. If you mount ZipTwig under a path, insert it between `$DEFAULT_ORIGIN` and `/rest` in the examples. Public short links include the mount path, without `/rest/v3`.
 
-`GET /rest/health` reports the ZipTwig build version in `version` and the Shlink API target in `shlinkVersion`. For example, a development build can report `0.1.0` and `5.2.1` before a release is published. Neither value changes the `/rest/v3` path. The management operations also accept `/rest/v1` and `/rest/v2`. Health checks work at `/rest/health` and under all three version prefixes.
+`GET /rest/health` reports the ZipTwig build version in `version` and the Shlink API target in `shlinkVersion`. For example, a development build can report `0.1.0` and `5.2.1`. Neither value changes the `/rest/v3` path. The management operations also accept `/rest/v1` and `/rest/v2`. Health checks work at `/rest/health` and under all three version prefixes.
 
 ## Authentication
 
@@ -67,4 +67,4 @@ Use `page=1` and an explicit `itemsPerPage` for paginated reports. Check `pagina
 
 See the [duplicate-slug problem](/api/error/non-unique-slug) for how to resolve this conflict. Look up other ZipTwig types in the [API problem type index](/api/error/), or see [Troubleshooting](/guide/troubleshooting#the-api-rejects-my-request) if you do not have a problem response.
 
-The resource pages start from the pinned Shlink 5.2.1 OpenAPI document and note where ZipTwig differs. They list operation-specific HTTP statuses, not every possible response. A request to an unknown REST route can return `404`, and an unexpected failure can return `500`. See [compatibility](/guide/compatibility) and [licenses](/licenses).
+The resource pages start from the [Shlink 5.2.1 OpenAPI document](/openapi.json) and note where ZipTwig differs. They list operation-specific HTTP statuses, not every possible response. A request to an unknown REST route can return `404`, and an unexpected failure can return `500`. See [compatibility](/guide/compatibility) and [licenses](/licenses).

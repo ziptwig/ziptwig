@@ -3,6 +3,8 @@ import { h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { defineConfig } from 'vitepress'
 import { groups } from './groups'
+import { publication } from './publication'
+import { referenceSources } from './reference'
 
 const icon = await renderToString(h('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 34 34' }, [
   h('rect', { width: 34, height: 34, rx: 9, fill: '#ff7445' }),
@@ -16,7 +18,8 @@ export default defineConfig({
   description: 'Host short links on your own domain with ZipTwig. Learn how to run the server, manage links and check compatibility with the Shlink 5.2.1 HTTP API.',
   lang: 'en-US',
   cleanUrls: true,
-  sitemap: { hostname: 'https://ziptwig.org' },
+  ...await referenceSources(),
+  ...publication,
   vite: { optimizeDeps: { include: ['@lucide/vue'] } },
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' }],
@@ -40,6 +43,7 @@ export default defineConfig({
     sidebar: [
       { text: 'Guide', items: [
         { text: 'Getting started', link: '/guide/getting-started' },
+        { text: 'Use an AI agent', link: '/guide/agents' },
         { text: 'Links and rules', link: '/guide/links' },
         { text: 'Analytics', link: '/guide/analytics' },
         { text: 'Security and privacy', link: '/guide/security' },

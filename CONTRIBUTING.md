@@ -26,6 +26,8 @@ For hot reload, run `bun run dev` with the same environment. To run migrations f
 
 Run `bun run docs:dev` for the searchable VitePress site. Use `bun run docs:build` to check links and `bun run docs:preview` to review the static build. Serve `docs/.vitepress/dist/` at the site root. The build does not publish it.
 
+Builds default to `https://ziptwig.github.io`. To target another host, run `ZIPTWIG_DOCS_ORIGIN=https://docs.example.org bun run docs:build`. Use an HTTPS origin without a path. The Pages workflow reads the same repository variable. This setting changes discovery links, not DNS or API problem identifiers. VitePress generates `docs/generated/` from the API and CLI sources. Edit the generators, not their output.
+
 The [documentation workflow](https://github.com/ziptwig/ziptwig/actions/workflows/pages.yml) publishes the generated site to [GitHub Pages](https://ziptwig.github.io/) when a push to `main` changes a site input. If you add a build input outside `docs/`, include it in the workflow’s path filters.
 
 ## Plan a feature

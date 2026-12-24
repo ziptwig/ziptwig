@@ -22,7 +22,7 @@ docker exec ziptwig /usr/local/bin/ziptwig list --short --format=json
 
 :::
 
-The Docker examples use the running `ziptwig` container from [Getting started](/guide/getting-started#docker). Substitute your container name if it differs. Use `docker exec -it` for prompts, but omit `-it` when piping or redirecting output. The image has no shell or Bun CLI, so invoke `/usr/local/bin/ziptwig` directly. The standalone examples assume you already have a trusted executable; no release archive is published yet. Substitute the path to your binary for `./ziptwig` below.
+The Docker examples use the running `ziptwig` container from [Getting started](/guide/getting-started#docker). Substitute your container name if it differs. Use `docker exec -it` for prompts, but omit `-it` when piping or redirecting output. The image has no shell or Bun CLI, so invoke `/usr/local/bin/ziptwig` directly. For standalone examples, substitute the path to your [verified binary](/guide/getting-started#standalone-binary) for `./ziptwig`.
 
 For `docker run` examples, set `image` to the [image you built or pulled](/guide/getting-started#docker), for example `image=ziptwig:local`.
 
@@ -32,15 +32,7 @@ Full catalog output has been truncated when piped from Docker. For scripts, use 
 
 ## Use an AI agent
 
-Install the skills from a local checkout. For example, from the project where Codex will use the skill:
-
-```sh
-bunx skills add /path/to/ziptwig --skill ziptwig-cli --agent codex
-```
-
-Use `ziptwig-server` for setup and maintenance, `ziptwig-visits` for reports and live updates, `ziptwig-keys` for credentials or `ziptwig-import` for migrations from other shorteners. For scoped access or D1, choose `ziptwig-api` to work through the [HTTP API](/api/) instead of opening the database.
-
-Skills supply instructions, not a binary or credentials. Verify the target database before granting shell access.
+See [Use an AI agent](/guide/agents) to choose between scoped HTTP access and direct database access, download the [Shlink command catalog](/cli.json) or install a skill from a checkout.
 
 ## Native runtime flags
 

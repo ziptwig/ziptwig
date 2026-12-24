@@ -61,10 +61,40 @@ function table(columns: string[], rows: string[][]) {
   return [columns, columns.map(() => '---'), ...rows].map(row => `| ${row.map(cell).join(' | ')} |`).join('\n')
 }
 
-function optionRow(option: Option) {
+// Describe the installed commands in the present tense without editing the upstream catalog.
+const fieldHelp: Record<string, Record<string, string>> = {
+  completion: { shell: 'Shell type, such as bash. Defaults to $SHELL.' },
+  'api-key:generate': { '--name': 'Unique name for this API key.' },
+  'domain:list': { '--show-redirects': 'Show the “not found” redirects for each domain.' },
+  'integration:matomo:send-visits': {
+    '--since': 'Send visits from this date onward, inclusive.',
+    '--until': 'Send visits up to and including this date.',
+  },
+  'short-url:create': {
+    '--domain': 'Domain for this short URL.',
+    '--custom-slug': 'Use this slug instead of a generated short code.',
+    '--short-code-length': 'Length of the generated short code. Ignored with --custom-slug.',
+    '--find-if-exists': 'Return a matching link if one exists instead of creating a new one.',
+  },
+  'short-url:list': { '--show-domain': 'Show each domain. DEFAULT denotes the default domain.' },
+  'short-url:visits-delete': { 'short-code': 'Short code of the link whose visits you want to delete.' },
+  'visit:locate': {
+    '--retry': 'Retry visits for which the previous location lookup found no match.',
+    '--all': 'With --retry, look up all visits, including those with a known location.',
+  },
+}
+const linkSettings: Record<string, string> = {
+  '--valid-since': 'Start of the validity period. Earlier requests return not found.',
+  '--valid-until': 'End of the validity period. Later requests return not found.',
+  '--max-visits': 'Maximum number of visits for this link.',
+  '--crawlable': 'Include this short URL in robots.txt as an Allow entry.',
+}
+
+function optionRow(option: Option, command: string) {
+  const settings = command === 'short-url:create' || command === 'short-url:edit' ? linkSettings : undefined
   return [
     [option.shortcut, option.name].filter(Boolean).map(code).join(', '),
-    option.description,
+    fieldHelp[command]?.[option.name] ?? settings?.[option.name] ?? option.description,
     shownDefault(option.default),
     option.is_multiple ? 'Yes' : 'No',
   ]
@@ -83,7 +113,7 @@ export default {
       const page = guide[namespace.id]
       if (!page) throw new Error(`Missing CLI page for ${namespace.id}`)
       const sections = [
-        `---\ndescription: ${JSON.stringify(page.intro.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replaceAll('`', ''))}\n---`,
+        `---\ntitle: ${page.title} CLI\ndescription: ${JSON.stringify(page.intro.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replaceAll('`', ''))}\n---`,
         `# ${page.title}`,
         page.intro,
         'The Docker examples use a running container named `ziptwig`. Use `docker exec -it` for interactive prompts and omit `-it` in scripts or when redirecting output.',
@@ -91,7 +121,7 @@ export default {
       ]
       if (namespace.id === '_global') sections.push(
         '## Global options',
-        table(optionColumns, Object.values(globalOptions).map(optionRow)),
+        table(optionColumns, Object.values(globalOptions).map(option => optionRow(option, '_global'))),
         '`--version` reports the pinned Shlink console version. The readiness response reports ZipTwig’s own application version. Do not treat `--no-interaction` as a dry run.',
       )
       for (const command of commands) {
@@ -111,10 +141,10 @@ export default {
         if (notes[command.name]) sections.push(notes[command.name])
         const args = Object.values(command.definition.arguments)
         if (args.length) sections.push(table(['Argument', 'Description', 'Required in usage', 'Default'], args.map(arg => [
-          code(arg.name), arg.description, arg.is_required ? 'Yes' : 'No', shownDefault(arg.default),
+          code(arg.name), fieldHelp[command.name]?.[arg.name] ?? arg.description, arg.is_required ? 'Yes' : 'No', shownDefault(arg.default),
         ])))
         const options = Object.entries(command.definition.options).filter(([name]) => !Object.hasOwn(globalOptions, name))
-        if (options.length) sections.push(table(optionColumns, options.map(([, option]) => optionRow(option))))
+        if (options.length) sections.push(table(optionColumns, options.map(([, option]) => optionRow(option, command.name))))
       }
       return { params: { group: namespace.id === '_global' ? 'console' : namespace.id }, content: sections.join('\n\n') }
     })

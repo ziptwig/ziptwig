@@ -62,4 +62,4 @@ Renaming a console-managed API key preserves its links. If you delete the key an
 
 The local comparison runs ZipTwig on SQLite, PostgreSQL and local Workers D1 against Shlink on SQLite. It also compares the two servers on PostgreSQL. It matches title and deletion settings for like-for-like checks and tests stock defaults separately. This does not establish parity for every input, concurrent workload, database engine or hosted environment.
 
-Test your own client, permissions, routing and storage before moving traffic. A reachable database is not enough for readiness: [check that the default domain is usable](/deploy/#configure-ingress-and-check-readiness). If you have access to the private source repository, follow its contributor instructions to run the comparison yourself.
+Test your own client, permissions, routing and storage before moving traffic. A reachable database is not enough for readiness: [check that the default domain is usable](/deploy/#configure-ingress-and-check-readiness). To run the comparison yourself, follow the contributor instructions in your ZipTwig checkout.

@@ -1,6 +1,6 @@
 # ZipTwig domain cutover
 
-Prefer `ziptwig.org`: it already matches the package homepage and VitePress sitemap hostname. Keep [ziptwig.github.io](https://ziptwig.github.io/) as the launch URL until the new domain is verified and working over HTTPS. The 1 January 2027 launch does not depend on this cutover.
+Prefer `ziptwig.org`: it already matches the package homepage. Keep [ziptwig.github.io](https://ziptwig.github.io/) as the launch URL until the new domain is verified and working over HTTPS. The 1 January 2027 launch does not depend on this cutover.
 
 ## Buy and verify ownership
 
@@ -17,5 +17,5 @@ Prefer `ziptwig.org`: it already matches the package homepage and VitePress site
 
 ## Switch public links
 
-- [ ] After those checks, remove the sitemap hostname rewrite in `pages.yml` and change its publish check to expect the custom apex in the same edit. With `ziptwig.org`, leave the VitePress hostname and package homepage unchanged. If using another domain, update the VitePress hostname and review the package homepage separately: it also supplies health links and API problem-type identifiers. Confirm the next deploy preserves `CNAME` and serves `/sitemap.xml` with only the new hostname in its page URLs. Then update the README and launch links.
-- [ ] If the cutover fails, stop promoting the new URL. Remove the Pages-pointing web DNS records, clear **Custom domain**, and verify the old Pages URL works again. Keep the ownership TXT record. If published metadata changed, restore the old sitemap rewrite and check, and republish the old links.
+- [ ] After those checks, set the source repository’s Actions variable `ZIPTWIG_DOCS_ORIGIN` to the new HTTPS origin, for example `https://ziptwig.org`. Changing the variable alone does not trigger a build. Leave the package homepage alone: it supplies health links and API problem identifiers. Confirm the next documentation deployment preserves `CNAME` and serves `/sitemap.xml`, `/robots.txt` and `/llms.txt` with the new origin. Then update the README and launch links.
+- [ ] If the cutover fails, stop promoting the new URL. Remove the Pages-pointing web DNS records, clear **Custom domain**, and verify the old Pages URL works again. Keep the ownership TXT record. Clear `ZIPTWIG_DOCS_ORIGIN` and rebuild to restore the Pages links.

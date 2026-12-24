@@ -4,7 +4,9 @@ description: Run ZipTwig locally with SQLite, create a short URL and verify the 
 
 # Getting started
 
-Start with **Docker**. The image and the **standalone binary** both include the server and CLI. You don’t need Bun on the host.
+To run ZipTwig locally, use a Docker image, a release archive or a source checkout. If you don’t have access to any of these, you can still [browse the API](/api/) and [download the contracts](/guide/agents#read-the-documentation) without an account.
+
+The Docker image and the standalone binary both include the server and CLI. You don’t need Bun on the host.
 
 Use one Bash or Zsh session with [curl 7.82 or newer](https://curl.se/docs/manpage.html#--json). The examples create a local SQLite database. If you already have a test server, set `DEFAULT_ORIGIN` and `API_KEY` for that installation and [skip to link creation](#create-a-short-link). The examples assume the default settings and no URL path prefix.
 
@@ -19,18 +21,18 @@ export DEFAULT_ORIGIN=http://127.0.0.1:8787
 
 ### Docker
 
-Start Docker and [set the administrator key and origin](#start-a-local-server) first. Once `v1.0.0` is published, pull the image for Linux AMD64 or ARM64:
-
-```sh
-image=ghcr.io/ziptwig/ziptwig:v1.0.0
-docker pull "$image"
-```
-
-If the image isn’t available, build from the root of your ZipTwig checkout instead:
+Start Docker and [set the administrator key and origin](#start-a-local-server) first. From the root of your ZipTwig checkout, build the image:
 
 ```sh
 image=ziptwig:local
 docker build -t "$image" .
+```
+
+For Linux AMD64 or ARM64, you can pull a published image instead. Replace `v1.0.0` with the release tag you use:
+
+```sh
+image=ghcr.io/ziptwig/ziptwig:v1.0.0
+docker pull "$image"
 ```
 
 Pin a version or digest for production. The `latest` tag moves with each stable release.
@@ -46,7 +48,7 @@ The named volume keeps your links when you replace the container. Continue to [c
 
 ### Standalone binary
 
-Until the first stable release, use [Docker](#docker) with a local checkout. After that, the links below point to the latest [GitHub release](https://github.com/ziptwig/ziptwig/releases). You’ll need repository access while the project is private.
+Choose an archive from [GitHub Releases](https://github.com/ziptwig/ziptwig/releases). If you don’t have access to a release, [build the Docker image](#docker) from a checkout.
 
 Run `uname -sm` and choose the matching archive:
 
@@ -119,7 +121,7 @@ printf 'X-Api-Key: %s\n' "$API_KEY" | \
   }'
 ```
 
-Expect `200 OK`. Here are the fields you’ll use next:
+Expect `200 OK`. Use these fields in the next step:
 
 ```json
 {

@@ -4,7 +4,7 @@ description: Deploy ZipTwig with Docker or the standalone binary, choose a datab
 
 # Deploy ZipTwig
 
-Start with [Docker](/deploy/containers). If you run ZipTwig without containers, the standalone binary includes the same server and CLI. Links, domains, redirect rules, tags and visit history are stored in the database, so choose where that database will live before starting. See [Configuration](/deploy/configuration) for settings and defaults.
+Start with [Docker](/deploy/containers). If you run ZipTwig without containers, the standalone binary includes the same server and CLI. Choose where to store the database before you start. It holds your links, domains, redirect rules, tags and visit history. See [Configuration](/deploy/configuration) for settings and defaults.
 
 | Target | Storage | When to choose it |
 | --- | --- | --- |

@@ -151,7 +151,7 @@ function section(method: string, route: string, operation: Operation) {
 export default {
   paths() {
     const pages = new Map(groups.map(({ tag, title, path }) => [tag, [
-      `---\ndescription: ${descriptions[path]}\n---`,
+      `---\ntitle: ${title} API\ndescription: ${descriptions[path]}\n---`,
       `# ${title}`,
       descriptions[path],
       'Examples use the [local setup](/guide/getting-started). See [base URLs and authentication](/api/#base-url) for other deployments.',

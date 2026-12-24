@@ -4,7 +4,7 @@ description: Deploy ZipTwig to Cloudflare Workers with D1, or to AWS Lambda or V
 
 # Cloud deployment
 
-The Worker uploader, Lambda image build and Vercel deployment all require access to the private source repository. Use separate credentials and databases for test and production. Keep the short-link origin on HTTPS. For management requests, prefer endpoints that take the `X-Api-Key` header instead of a key in the query string. See [ingress and readiness](/deploy/#configure-ingress-and-check-readiness) before routing traffic.
+The Worker uploader, Lambda image build and Vercel deployment all require a ZipTwig checkout. Use separate credentials and databases for test and production. Keep the short-link origin on HTTPS. For management requests, prefer endpoints that take the `X-Api-Key` header instead of a key in the query string. See [ingress and readiness](/deploy/#configure-ingress-and-check-readiness) before routing traffic.
 
 ## Cloudflare Workers and D1
 

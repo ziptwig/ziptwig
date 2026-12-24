@@ -6,7 +6,7 @@ description: Diagnose startup failures, rejected API keys, duplicate short codes
 
 Start with the [local setup](/guide/getting-started). The commands below assume the default port, no mount path and the `article` link. For a deployment under `/go`, include `/go` before both `/rest` and `/article`.
 
-## The server won’t start {#server-startup}
+## The server fails to start {#server-startup}
 
 ```sh
 curl -i http://127.0.0.1:8787/rest/health
@@ -52,4 +52,4 @@ For Docker, check the mounted volume and, if using Compose, the project name. Fo
 
 ## The CLI lists different links than the API
 
-The CLI opens a database rather than connecting to the running server. In Docker, run the CLI in the existing server container; a new container without the server’s volume or database connection won’t see its links. For standalone, check `DATABASE_URL` or the absolute `SQLITE_PATH` in the CLI’s environment. If neither is set, the current working directory determines which `.local/ziptwig.sqlite` it opens or initializes. `DEFAULT_ORIGIN` and `BASE_PATH` also need to match to display the same short URLs. Finally, a [scoped HTTP key](/guide/security#use-scoped-api-keys) may hide links that the trusted operator sees in the CLI. See [choose the database first](/cli/#choose-the-database-first).
+The CLI opens a database rather than connecting to the running server. In Docker, run the CLI in the existing server container; a new container without the server’s volume or database connection can’t see its links. For standalone, check `DATABASE_URL` or the absolute `SQLITE_PATH` in the CLI’s environment. If neither is set, the current working directory determines which `.local/ziptwig.sqlite` it opens or initializes. `DEFAULT_ORIGIN` and `BASE_PATH` also need to match to display the same short URLs. Finally, a [scoped HTTP key](/guide/security#use-scoped-api-keys) may hide links that the trusted operator sees in the CLI. See [choose the database first](/cli/#choose-the-database-first).

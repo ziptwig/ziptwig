@@ -1,5 +1,6 @@
 ---
 sidebar: false
+description: Read the licenses for ZipTwig, the upstream Shlink contracts, fonts and icons.
 search: false
 ---
 

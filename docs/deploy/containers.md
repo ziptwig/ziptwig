@@ -22,7 +22,7 @@ docker run --rm -e API_KEY -e DEFAULT_ORIGIN \
   -v ziptwig-data:/var/lib/ziptwig "$image" short-url:list
 ```
 
-Use the same database settings for [other deployments](/cli/#choose-the-database-first). Without the volume or a database connection, a new container won’t see your links.
+Use the same database settings for [other deployments](/cli/#choose-the-database-first). Without the volume or a database connection, a new container can’t see your links.
 
 ## Docker Compose
 
