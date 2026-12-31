@@ -6,13 +6,16 @@ COPY bunfig.toml tsconfig.json server.ts ./
 COPY src/ ./src/
 COPY contract/cli.json contract/CLI-LICENSE ./contract/
 COPY migrations/ ./migrations/
-RUN bun run build && mkdir -p /state/ziptwig
+COPY LICENSE ./
+COPY tools/notices.sh ./tools/
+RUN bun run build && sh tools/notices.sh && mkdir -p /state/ziptwig
 
 FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:a6d287ece9070d33e24682f426e24c95f3ee30ca5a5ffc0826d6be87aba0441b AS runtime
 WORKDIR /var/task
 ENV HOST=0.0.0.0 PORT=8080 SQLITE_PATH=/var/lib/ziptwig/ziptwig.sqlite
 COPY --from=build --chown=65532:65532 /state/ /var/lib/
 COPY --from=build /build/dist/ziptwig /usr/local/bin/ziptwig
+COPY --from=build /build/dist/licenses/ /usr/share/licenses/ziptwig/
 USER 65532:65532
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s \

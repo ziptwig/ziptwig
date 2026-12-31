@@ -1,5 +1,8 @@
 **
 !package.json
+!LICENSE
+!tools/
+!tools/notices.sh
 !bun.lock
 !bunfig.toml
 !tsconfig.json

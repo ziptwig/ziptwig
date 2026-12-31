@@ -159,6 +159,7 @@ jobs:
         run: |
           bun install --production --frozen-lockfile
           bun run build
+          sh tools/notices.sh
 
       - name: Build native Linux images and exercise both databases
         if: matrix.os == 'linux'
@@ -185,15 +186,19 @@ jobs:
           mkdir -p dist
           container=$(docker create ziptwig:local)
           docker cp "$container:/usr/local/bin/ziptwig" dist/ziptwig
+          docker cp "$container:/usr/share/licenses/ziptwig" dist/licenses
           docker rm "$container"
 
       - name: Package and test the download outside the checkout
         run: |
           mkdir release
           archive="$GITHUB_WORKSPACE/release/ziptwig-$TARGET.tar.gz"
-          tar -czf "$archive" LICENSE contract/CLI-LICENSE -C dist ziptwig
+          tar -czf "$archive" -C dist ziptwig licenses
           cd "$(mktemp -d)"
           tar -xzf "$archive"
+          cmp licenses/LICENSE "$GITHUB_WORKSPACE/LICENSE"
+          cmp licenses/CLI-LICENSE "$GITHUB_WORKSPACE/contract/CLI-LICENSE"
+          test -s licenses/dependencies.txt
           API_KEY=$(openssl rand -hex 32)
           export API_KEY
           ./ziptwig &
