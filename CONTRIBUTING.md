@@ -4,7 +4,7 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md
 
 ## Set up a checkout
 
-You need read access to the private repository. Use Git, Bash, [Bun 1.5.0](https://bun.com/) and the committed lockfile. Run subsequent commands from the repository root.
+Use Git, Bash, [Bun 1.5.0](https://bun.com/) and the committed lockfile. Run subsequent commands from the repository root.
 
 ```sh
 git clone https://github.com/ziptwig/ziptwig.git
@@ -14,7 +14,7 @@ bun run build
 bun run check
 ```
 
-To try your changes in Docker, follow the [Docker quick start](docs/guide/getting-started.md#docker) from the repository root.
+To try your changes in Docker, use the local build option in the [Docker quick start](docs/guide/getting-started.md#docker).
 
 ### Build the standalone binary from source
 
