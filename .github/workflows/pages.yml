@@ -76,6 +76,10 @@ jobs:
           test -s site/robots.txt
           test -s site/llms.txt
           test -s site/llms-full.txt
+          test -s site/api-reference.json
+          test -s site/cli-reference.json
+          test -s site/openapi.json
+          jq -e '.linkset[]["service-desc"][] | select(.href | endswith("/openapi.json"))' site/.well-known/api-catalog
           test -s site/.well-known/ai-catalog.json
           test -s site/.well-known/agent-skills/index.json
           (
