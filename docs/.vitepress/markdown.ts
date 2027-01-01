@@ -15,6 +15,8 @@ if (typeof listItem === 'function') converter.translators.set('li', context => {
   return { ...item, postprocess: ({ content }) => content.trim() }
 })
 
+export type Reference = { title: string; url: string; markdown: string }
+
 export function articleMarkdown(content: string, url: string) {
   const article = parse(content, { blockTextElements: { script: true, style: true } }).querySelector('main')
   if (!article) throw new Error(`Missing article at ${url}`)
@@ -45,5 +47,15 @@ export function articleMarkdown(content: string, url: string) {
   for (const br of article.querySelectorAll('h1 br')) br.replaceWith(' ')
   for (const link of article.querySelectorAll('.actions a + a')) link.insertAdjacentHTML('beforebegin', ' · ')
   for (const span of article.querySelectorAll('.topics li span')) span.insertAdjacentHTML('beforebegin', ' ')
-  return converter.translate(article.innerHTML)
+  const sections: Reference[] = []
+  for (const heading of article.querySelectorAll('h2[id^="command-"], h2[id^="operation-"]')) {
+    const name = heading.id.startsWith('command-') ? heading.text.trim() : heading.id.slice('operation-'.length)
+    const body = []
+    for (let node = heading.nextElementSibling; node && node.localName !== 'h2'; node = node.nextElementSibling) {
+      body.push(node.outerHTML)
+    }
+    if (!name || !body.length) throw new Error(`Empty reference at ${url}#${heading.id}`)
+    sections.push({ title: name, url: `${url}#${heading.id}`, markdown: converter.translate(body.join('\n')) })
+  }
+  return { markdown: converter.translate(article.innerHTML), sections }
 }

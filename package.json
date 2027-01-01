@@ -71,6 +71,7 @@
 		"@types/mssql": "12.3.2",
 		"ajv": "8.21.0",
 		"ajv-formats": "3.0.1",
+		"minisearch": "7.2.0",
 		"node-html-markdown": "2.0.0",
 		"node-html-parser": "9.0.25",
 		"playwright-core": "1.66.1",

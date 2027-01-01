@@ -1,6 +1,6 @@
 import type { HeadConfig, UserConfig } from 'vitepress'
 import { application } from '../../contract/cli.json'
-import { articleMarkdown } from './markdown'
+import { articleMarkdown, type Reference } from './markdown'
 
 function siteOrigin(value = 'https://ziptwig.github.io') {
   const url = URL.parse(value)
@@ -17,8 +17,9 @@ const contracts = [
   ['LICENSE', 'openapi-license.txt'], ['CLI-LICENSE', 'cli-license.txt'],
 ]
 
-type Article = { title: string; description: string; markdown: string }
+type Article = { title: string; description: string; markdown: string; sections: Reference[] }
 const articles = new Map<string, Article>()
+const catalog = '/.well-known/api-catalog'
 
 function agentIndex(pages: string[]) {
   const lines = [
@@ -33,6 +34,7 @@ function agentIndex(pages: string[]) {
     lines.push(`- [${article.title}](${origin}/${page}): ${article.description}`)
   }
   lines.push(`- [Agent skills](${origin}/.well-known/agent-skills/index.json): Download instructions and verify their SHA-256 digests.`)
+  lines.push(`- [API catalog](${origin}${catalog}): Find the OpenAPI contract and the base URL instructions for your own installation.`)
   for (const [heading, prefix] of [['Guides', 'guide/'], ['Deployment', 'deploy/'], ['HTTP API', 'api/'], ['CLI', 'cli/'], ['API problems', 'api/error/']]) {
     lines.push('', `## ${heading}`, '')
     for (const page of pages) {
@@ -51,6 +53,20 @@ function agentIndex(pages: string[]) {
 }
 
 async function publishDiscovery(outDir: string) {
+  await Bun.write(`${outDir}${catalog}`, JSON.stringify({
+    linkset: [{
+      anchor: `${origin}/api/#base-url`,
+      'service-desc': [{
+        href: `${origin}/openapi.json`, type: 'application/json',
+        title: `Shlink ${application.version} OpenAPI contract for self-hosted ZipTwig`,
+      }],
+      'service-doc': [
+        { href: `${origin}/api/`, type: 'text/html', title: 'ZipTwig HTTP API' },
+        { href: `${origin}/guide/compatibility`, type: 'text/html', title: 'Differences from Shlink' },
+      ],
+    }],
+  }, null, 2))
+
   const root = new URL('../../skills/', import.meta.url)
   const skills = []
   for (const path of [...new Bun.Glob('*/SKILL.md').scanSync(root.pathname)].sort()) {
@@ -113,6 +129,7 @@ export const publication = {
       ['link', { rel: 'alternate', type: 'text/markdown', href: `${origin}/${relativePath}` }],
       ['link', { rel: 'describedby', href: `${origin}/llms.txt` }],
       ['link', { rel: 'ai-catalog', href: `${origin}/.well-known/ai-catalog.json` }],
+      ['link', { rel: 'api-catalog', href: `${origin}${catalog}` }],
       ['meta', { property: 'og:url', content: url }],
       ['script', { type: 'application/ld+json' }, JSON.stringify(data).replaceAll('<', '\\u003c')],
     ]
@@ -120,7 +137,7 @@ export const publication = {
   },
   transformHtml(_, _file, { page, pageData, description, content }) {
     if (page !== '404.md') articles.set(page, {
-      title: pageData.title, description, markdown: articleMarkdown(content, canonical(page)),
+      title: pageData.title, description, ...articleMarkdown(content, canonical(page)),
     })
   },
   async buildEnd({ outDir }) {
@@ -131,6 +148,11 @@ export const publication = {
       const text = `${article.markdown}\n\n[Source](${canonical(page)})\n`
       await Bun.write(`${outDir}/${page}`, text)
       full.push(text)
+    }
+    for (const kind of ['api', 'cli']) {
+      const sections = pages.filter(page => page.startsWith(`${kind}/`)).flatMap(page => articles.get(page)!.sections)
+      if (!sections.length) throw new Error(`Missing ${kind} reference sections`)
+      await Bun.write(`${outDir}/${kind}-reference.json`, JSON.stringify(sections))
     }
     await Bun.write(`${outDir}/llms.txt`, agentIndex(pages))
     await Bun.write(`${outDir}/llms-full.txt`, full.join('\n---\n\n'))
