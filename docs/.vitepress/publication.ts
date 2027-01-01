@@ -32,6 +32,7 @@ function agentIndex(pages: string[]) {
     if (!article) throw new Error(`Missing agent entry point: ${page}`)
     lines.push(`- [${article.title}](${origin}/${page}): ${article.description}`)
   }
+  lines.push(`- [Agent skills](${origin}/.well-known/agent-skills/index.json): Download instructions and verify their SHA-256 digests.`)
   for (const [heading, prefix] of [['Guides', 'guide/'], ['Deployment', 'deploy/'], ['HTTP API', 'api/'], ['CLI', 'cli/'], ['API problems', 'api/error/']]) {
     lines.push('', `## ${heading}`, '')
     for (const page of pages) {
@@ -49,6 +50,53 @@ function agentIndex(pages: string[]) {
   ].join('\n')
 }
 
+async function publishDiscovery(outDir: string) {
+  const root = new URL('../../skills/', import.meta.url)
+  const skills = []
+  for (const path of [...new Bun.Glob('*/SKILL.md').scanSync(root.pathname)].sort()) {
+    const bytes = await Bun.file(new URL(path, root)).bytes()
+    const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(new TextDecoder().decode(bytes))
+    if (!header) throw new Error(`Missing frontmatter in ${path}`)
+    const { name, description } = Bun.YAML.parse(header[1]) as { name: string; description: string }
+    if (`${name}/SKILL.md` !== path || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 64 ||
+        typeof description !== 'string' || !description.trim() || description.length > 1024) {
+      throw new Error(`Invalid skill metadata in ${path}`)
+    }
+    const url = `/.well-known/agent-skills/${path}`
+    await Bun.write(`${outDir}${url}`, bytes)
+    skills.push({ name, description, type: 'skill-md', url, digest: `sha256:${Bun.SHA256.hash(bytes, 'hex')}` })
+  }
+  if (!skills.length) throw new Error('No public skills found')
+  const index = '/.well-known/agent-skills/index.json'
+  await Bun.write(`${outDir}${index}`, JSON.stringify({
+    $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json', skills,
+  }, null, 2))
+
+  const publisher = `urn:air:${new URL(origin).hostname}`
+  await Bun.write(`${outDir}/.well-known/ai-catalog.json`, JSON.stringify({
+    specVersion: '1.0',
+    host: { displayName: 'ZipTwig', documentationUrl: `${origin}/guide/agents` },
+    entries: [
+      {
+        identifier: `${publisher}:docs`, displayName: 'ZipTwig documentation',
+        type: 'text/plain', url: `${origin}/llms.txt`,
+        representativeQueries: ['How do I host ZipTwig on my domain?', 'How do I migrate links from Shlink?'],
+      },
+      {
+        identifier: `${publisher}:skills`, displayName: 'ZipTwig agent skills',
+        type: 'application/json', url: `${origin}${index}`,
+        representativeQueries: ['Which skill manages links over HTTP?', 'How can an agent run visit reports?'],
+      },
+      {
+        identifier: `${publisher}:shlink-openapi`, displayName: `Shlink ${application.version} OpenAPI reference`,
+        type: 'application/json', url: `${origin}/openapi.json`,
+        description: 'Upstream contract for compatibility checks. Send requests to your own ZipTwig installation.',
+        representativeQueries: ['What fields can I set on a short link?', 'How do I configure redirect rules?'],
+      },
+    ],
+  }, null, 2))
+}
+
 export const publication = {
   sitemap: { hostname: origin },
   transformPageData({ relativePath, frontmatter, title, description }) {
@@ -64,6 +112,7 @@ export const publication = {
       ['link', { rel: 'canonical', href: url }],
       ['link', { rel: 'alternate', type: 'text/markdown', href: `${origin}/${relativePath}` }],
       ['link', { rel: 'describedby', href: `${origin}/llms.txt` }],
+      ['link', { rel: 'ai-catalog', href: `${origin}/.well-known/ai-catalog.json` }],
       ['meta', { property: 'og:url', content: url }],
       ['script', { type: 'application/ld+json' }, JSON.stringify(data).replaceAll('<', '\\u003c')],
     ]
@@ -85,7 +134,8 @@ export const publication = {
     }
     await Bun.write(`${outDir}/llms.txt`, agentIndex(pages))
     await Bun.write(`${outDir}/llms-full.txt`, full.join('\n---\n\n'))
-    await Bun.write(`${outDir}/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`)
+    await publishDiscovery(outDir)
+    await Bun.write(`${outDir}/robots.txt`, `User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`)
     for (const [source, target] of contracts) {
       await Bun.write(`${outDir}/${target}`, Bun.file(new URL(`../../contract/${source}`, import.meta.url)))
     }

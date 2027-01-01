@@ -25,6 +25,8 @@ Use the [CLI](/cli/#choose-the-database-first) only if the agent needs direct da
 
 ## Install a skill
 
+The [discovery catalog](/.well-known/ai-catalog.json) links to the documentation, the upstream OpenAPI contract and the [skills index](/.well-known/agent-skills/index.json). To use a skill without cloning the repository, download its `SKILL.md` from the index and compare the file’s SHA-256 hash with `digest` before following the instructions.
+
 Skills supply instructions, not a binary or credentials. If you have a trusted ZipTwig checkout and Bun, run this from the project where you use Codex. Replace `/path/to/ziptwig` with the checkout path.
 
 ```sh
