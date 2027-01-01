@@ -3,7 +3,7 @@
 ## Before either announcement
 
 - [ ] Start release work at **2027-01-01 00:00 UTC**. After publication, pull `ghcr.io/ziptwig/ziptwig:v1.0.0` from [GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#pulling-container-images) on a clean Docker installation with no registry credentials or cached ZipTwig images.
-- [ ] Open the [Docker quickstart](https://ziptwig.github.io/guide/getting-started#docker) signed out. Make sure the Docker section points to the environment setup above it and leads with a verified, pinned public image, not a private checkout. Follow it from scratch: start with SQLite, check health, create a link, verify the `302` and its `Location`, then confirm one recorded visit. No registry login or source checkout should be needed. Hold both announcements if this fails. Don't claim open source or link a private repository.
+- [ ] Open the [Docker quickstart](https://ziptwig.github.io/guide/getting-started#docker) signed out. Make sure the first two steps generate a local key and run a pinned public image. Follow them from scratch: start with SQLite, check health, create a link, verify the `302` and its `Location`, then confirm one recorded visit. No registry login or source checkout should be needed. Hold both announcements if this fails. Don't claim open source or link a private repository.
 
 ## Product Hunt listing
 

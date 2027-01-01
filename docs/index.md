@@ -10,4 +10,8 @@ description: Self-host short links with ZipTwig on SQLite, PostgreSQL, SQL Serve
 import Landing from './.vitepress/theme/Landing.vue'
 </script>
 
-<Landing />
+<Landing>
+
+<!--@include: ./guide/getting-started.md#docker-quickstart-->
+
+</Landing>
