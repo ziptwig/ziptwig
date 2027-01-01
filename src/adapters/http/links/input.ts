@@ -1,3 +1,4 @@
+import striptags from "striptags";
 import type { Creation, LinkFields } from "../../../application/links/create";
 import { iso, parseLinkDate } from "../../../domain/shared/dates";
 import { isUrl } from "../../../domain/shared/validation";
@@ -112,38 +113,8 @@ function applyMaxVisits(fields: LinkFields, input: Input, errors: Errors) {
 	}
 }
 
-// Consume nested markup in one pass so removing an inner tag cannot form another tag.
-function markupEnd(value: string, start: number) {
-	let depth = 1;
-	let quote = "";
-	for (let i = start + 1; i < value.length; i++) {
-		const char = value[i];
-		if (quote) {
-			if (char === quote) quote = "";
-		} else if (char === '"' || char === "'") quote = char;
-		else if (char === "<") depth++;
-		else if (char === ">" && --depth === 0) return i + 1;
-	}
-	return value.length;
-}
-
 function stripTag(value: string) {
-	let text = "";
-	let from = 0;
-	for (let i = value.indexOf("<"); i !== -1; i = value.indexOf("<", from)) {
-		if (value.startsWith("<!--", i)) {
-			const end = value.indexOf("-->", i + 4);
-			text += value.slice(from, i);
-			from = end === -1 ? value.length : end + 3;
-		} else if (/[a-z/!?<]/i.test(value.charAt(i + 1))) {
-			text += value.slice(from, i);
-			from = markupEnd(value, i);
-		} else {
-			text += value.slice(from, i + 1);
-			from = i + 1;
-		}
-	}
-	return trim(text + value.slice(from));
+	return trim(value.includes("<") ? striptags(value) : value);
 }
 
 export function normalizeInputTag(value: string) {
