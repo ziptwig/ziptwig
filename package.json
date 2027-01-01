@@ -58,6 +58,7 @@
 		"mmdb-lib": "3.0.5",
 		"mssql": "12.8.9",
 		"nanoid": "6.0.2",
+		"striptags": "3.2.0",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {

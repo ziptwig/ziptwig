@@ -1,3 +1,4 @@
+import striptags from "striptags";
 import type { Creation, LinkFields } from "../../../application/links/create";
 import { iso, parseLinkDate } from "../../../domain/shared/dates";
 import { isUrl } from "../../../domain/shared/validation";
@@ -113,7 +114,7 @@ function applyMaxVisits(fields: LinkFields, input: Input, errors: Errors) {
 }
 
 function stripTag(value: string) {
-	return trim(value.replace(/<!--[\s\S]*?-->|<\/?[a-z](?:[^<>"']|"[^"]*"|'[^']*')*>/gi, ""));
+	return trim(value.includes("<") ? striptags(value) : value);
 }
 
 export function normalizeInputTag(value: string) {
