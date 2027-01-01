@@ -20,6 +20,8 @@ it("classifies crawler traffic like Shlink without counting ordinary user agents
 		"Instagram 375.0.0.0.86": false,
 		"Deno/2.1.0": false,
 		"cf-facebook": true,
+		"centuryb.o.t9[at]gmail.com": true,
+		"centuryb.o.t9agmailXcom": false,
 		"curl/8.5.0": true,
 		"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)": true,
 		"OAI-SearchBot": true,
@@ -33,7 +35,7 @@ it("classifies crawler traffic like Shlink without counting ordinary user agents
 	);
 	expect(flags).toEqual(agents);
 	expect(await (await api(`/short-urls/${slug}`)).json()).toMatchObject({
-		visitsSummary: { total: 9, bots: 4, nonBots: 5 },
+		visitsSummary: { total: 11, bots: 5, nonBots: 6 },
 	});
 });
 

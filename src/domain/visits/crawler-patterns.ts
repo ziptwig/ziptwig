@@ -1,5 +1,5 @@
 // Vendored from https://github.com/JayBizzle/Crawler-Detect/tree/1a667c348758a38aa7ab82d596bdc11e2da63002/raw
-// Use Crawlers.json and Exclusions.json verbatim; preserve order and the upstream license.
+// Preserve upstream order and license. The centuryb.o.t9 contact is matched literally.
 /*
 The MIT License (MIT)
 
@@ -256,7 +256,7 @@ export const crawlers = [
 	"CC Metadata Scaper",
 	"Cegbfeieh",
 	"censys",
-	"centuryb.o.t9[at]gmail.com",
+	"centuryb\\.o\\.t9\\[at\\]gmail\\.com",
 	"Cerberian Drtrs",
 	"CERT\\.at-Statistics-Survey",
 	"cf-facebook",

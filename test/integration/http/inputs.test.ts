@@ -143,6 +143,14 @@ test("creation normalizes slugs before concatenating and applies the configured 
 	expect((await create({ customSlug: "a?b" })).status).toBe(500);
 });
 
+test("tag labels stay plain text when markup is nested or incomplete", async () => {
+	const response = await create({
+		tags: ["A<sp<b>an>B", "C<!-- hidden -->D", "E<i title='>'>F</i>", "G<em", "1 < 2"],
+	});
+	expect(response.status).toBe(200);
+	expect(await response.json()).toMatchObject({ tags: ["ab", "cd", "ef", "g", "1-<-2"] });
+});
+
 test("new and edited links normalize supported optional values and preserve omitted fields", async () => {
 	const response = await create({
 		customSlug: 123,
