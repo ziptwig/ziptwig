@@ -30,7 +30,7 @@ The server and CLI ship in one executable. Start with SQLite on a single host, u
 
 ## Install ZipTwig
 
-Start with **Docker**. You can build the image from this checkout without installing Bun. To run ZipTwig without a container, use the **standalone executable**.
+**[Try with Docker](https://ziptwig.github.io/guide/getting-started#docker)** to create a link, check its redirect and see one visit. No checkout or registry login needed. For a server without a container, use the [standalone executable](#standalone-executable).
 
 For this local example, open Bash or Zsh and generate an administrator key. Save it somewhere private and reuse it when you restart the server.
 
@@ -41,12 +41,13 @@ export DEFAULT_ORIGIN=http://127.0.0.1:8787
 
 ### Docker
 
-For a published image, set `image` to its pinned reference (for example, `image=ghcr.io/ziptwig/ziptwig:v1.0.0`) and skip the build. To build from a checkout, run these commands from the repository root:
+Use the public release image:
 
 ```sh
-image=ziptwig:local
-docker build -t "$image" .
+image=ghcr.io/ziptwig/ziptwig:v1.0.1
 ```
+
+To test changes from a checkout instead, [build a local image](docs/deploy/index.md#build-from-source) and use `image=ziptwig:local`.
 
 Start the server with the image you chose:
 
@@ -60,7 +61,7 @@ The named volume keeps your links when you replace the container. See [Docker Co
 
 ### Standalone executable
 
-Download the archive for your platform and `SHA256SUMS` from the same [GitHub release](https://github.com/ziptwig/ziptwig/releases). For private downloads, use the [authenticated instructions](docs/guide/getting-started.md#standalone-binary). If you don’t have access to a release, [build the Docker image](#docker) from your checkout.
+Download the archive for your platform and `SHA256SUMS` from the same [GitHub release](https://github.com/ziptwig/ziptwig/releases).
 
 For a public release on Linux AMD64 with glibc, run these commands in an empty directory:
 
