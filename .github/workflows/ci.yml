@@ -70,6 +70,7 @@ jobs:
           echo "$RUNNER_TEMP/git-cliff-2.14.2" >> "$GITHUB_PATH"
           cd "$GITHUB_WORKSPACE"
           "$RUNNER_TEMP/actionlint" -color
+          "$RUNNER_TEMP/actionlint" -color .github/pages/deploy.yml
       - name: Test release timing, SemVer and changelogs in disposable repositories
         run: bun test ./test/release/versions.ts
       - name: Select SemVer and render release notes
