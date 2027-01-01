@@ -13,6 +13,9 @@ import RedirectBenchmark from './RedirectBenchmark.vue'
           <a class="primary" href="/guide/getting-started">Run locally</a>
           <a href="/api/"><BookOpen :size="19" aria-hidden="true" /> API reference</a>
         </nav>
+        <a class="launch-badge" href="https://www.producthunt.com/products/ziptwig?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-ziptwig">
+          <img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1394476&amp;theme=light" alt="ZipTwig on Product Hunt" width="250" height="54" referrerpolicy="no-referrer" />
+        </a>
       </div>
       <figure class="ticket">
         <h2><Link2 :size="21" aria-hidden="true" /> Example links with ZipTwig</h2>
@@ -62,6 +65,7 @@ h1 { font-size: clamp(40px, 5.3vw, 72px); line-height: 1.04; letter-spacing: -.0
 .actions a { gap: 9px; font-weight: 680; min-height: 52px; }
 .actions .primary { color: white; background: var(--vp-c-brand-3); padding: 0 26px; border-radius: 9px; }
 .actions .primary:hover { background: #10369b; }
+.launch-badge { display: block; width: fit-content; margin-top: 24px; }
 a:not(.primary):hover { text-decoration: underline; text-underline-offset: .22em; }
 .ticket { --stack-angle: 5deg; position: relative; isolation: isolate; min-width: 0; margin: 0 12px; color: #122443; }
 .ticket::before, .ticket::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 18px; }
