@@ -22,7 +22,7 @@ export function articleMarkdown(content: string, url: string) {
   for (const anchor of article.querySelectorAll('.header-anchor')) {
     const heading = anchor.parentNode
     anchor.remove()
-    heading.set_content(heading.innerHTML.trim())
+    heading?.set_content(heading.innerHTML.trim())
   }
   for (const link of article.querySelectorAll('a[href]')) {
     const href = link.getAttribute('href')
