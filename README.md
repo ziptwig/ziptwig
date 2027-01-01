@@ -11,6 +11,9 @@
 <p align="center">
   <a href="https://github.com/ziptwig/ziptwig/actions/workflows/ci.yml"><img src="https://github.com/ziptwig/ziptwig/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI and releases"></a>
 </p>
+<p align="center">
+  <a href="https://www.producthunt.com/products/ziptwig?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-ziptwig"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1394476&amp;theme=light" alt="ZipTwig on Product Hunt" width="250" height="54"></a>
+</p>
 
 <p align="center">
   <a href="https://ziptwig.github.io/">Website and docs</a> ·
