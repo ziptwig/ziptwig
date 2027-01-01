@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "skills/**"
       - "contract/cli.json"
       - "contract/open-api-spec.json"
       - "contract/CLI-LICENSE"
@@ -53,6 +54,7 @@ jobs:
         with:
           name: site
           path: ${{ runner.temp }}/site/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
@@ -74,6 +76,13 @@ jobs:
           test -s site/robots.txt
           test -s site/llms.txt
           test -s site/llms-full.txt
+          test -s site/.well-known/ai-catalog.json
+          test -s site/.well-known/agent-skills/index.json
+          (
+            cd site
+            jq -er '.skills[] | "\(.digest | ltrimstr("sha256:"))  \(.url | ltrimstr("/"))"' \
+              .well-known/agent-skills/index.json | sha256sum --check
+          )
           umask 077
           key="$RUNNER_TEMP/pages-key"
           trap 'rm -f "$key"' EXIT
